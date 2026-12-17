@@ -20,7 +20,13 @@
   Publish a Release build and compile the installer first (needs the .NET SDK and Inno Setup 6).
 
 .PARAMETER Portable
-  Run publish\win-x64 directly instead of installing (run tools\install.ps1 -Build or a publish first).
+  Run publish\win-x64 directly instead of installing (run tools\install.ps1 -Build or a publish first,
+  or add -Build).
+
+.PARAMETER Version
+  With -Build: the version to build, e.g. 0.5.0. Building one older than the latest release tries the
+  in-app updater end to end: the app finds the release, downloads its setup and offers to restart.
+  Without it the app keeps its own version and the installer is labelled 0.0.0-sandbox.
 
 .PARAMETER FromGitHub
   Download and install the latest published release from GitHub inside the sandbox.
@@ -29,12 +35,15 @@
   powershell -ExecutionPolicy Bypass -File tools\sandbox.ps1 -Build
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tools\sandbox.ps1 -FromGitHub
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File tools\sandbox.ps1 -Build -Version 0.5.0
 #>
 param(
     [string]$Setup,
     [switch]$Build,
     [switch]$Portable,
-    [switch]$FromGitHub
+    [switch]$FromGitHub,
+    [string]$Version
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -54,6 +63,16 @@ if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 New-Item -ItemType Directory $work | Out-Null
 
 $installed = '$env:LOCALAPPDATA\Programs\ForgeForWindows\ForgeForWindows.exe'
+if ($Version -and -not $Build) { throw '-Version needs -Build: it sets the version of the build.' }
+if ($Version -and $FromGitHub) { throw '-Version and -FromGitHub do not go together: -FromGitHub installs the latest release, not a build.' }
+if ($Build -and -not $FromGitHub) {
+    Write-Host 'Publishing a Release build...'
+    $publish = @((Join-Path $root 'Forge.App'), '-c', 'Release', '-r', 'win-x64', '-p:Platform=x64',
+        '-o', (Join-Path $root 'publish\win-x64'), '-nologo', '-v', 'q')
+    if ($Version) { $publish += "-p:Version=$Version" }
+    dotnet publish @publish
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+}
 if ($FromGitHub) {
     $script = @"
 `$release = Invoke-RestMethod 'https://api.github.com/repos/acobrerosf/forge-for-windows/releases/latest'
@@ -75,16 +94,15 @@ elseif ($Portable) {
 }
 else {
     if ($Build) {
-        Write-Host 'Publishing a Release build...'
-        dotnet publish (Join-Path $root 'Forge.App') -c Release -r win-x64 -p:Platform=x64 -o (Join-Path $root 'publish\win-x64') -nologo -v q
-        if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
         $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
             Where-Object { Test-Path $_ } | Select-Object -First 1
         if (-not $iscc) { throw 'Inno Setup 6 is not installed (winget install JRSoftware.InnoSetup).' }
         Write-Host 'Compiling the installer...'
-        & $iscc /Q '/DAppVersion=0.0.0-sandbox' '/DArch=x64' "/DSourceDir=$root\publish\win-x64" (Join-Path $root 'tools\installer.iss')
+        $label = if ($Version) { $Version } else { '0.0.0-sandbox' }
+        & $iscc /Q "/DAppVersion=$label" '/DArch=x64' "/DSourceDir=$root\publish\win-x64" (Join-Path $root 'tools\installer.iss')
         if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
     }
+    if (-not $Setup -and $Build -and $Version) { $Setup = Join-Path $root "dist\ForgeForWindows-$Version-x64-setup.exe" }
     if (-not $Setup) {
         $Setup = Get-ChildItem (Join-Path $root 'dist') -Filter '*-x64-setup.exe' -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName

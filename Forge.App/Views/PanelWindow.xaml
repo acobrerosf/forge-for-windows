@@ -278,6 +278,13 @@
         <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                 Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}" Padding="16,4,8,4">
             <StackPanel>
+                <!-- A newer version of the app: ready to install, or (a portable copy) to download. Closed, it stays closed this session. -->
+                <InfoBar x:Name="UpdateInfo" IsOpen="False" IsClosable="True" Severity="Informational" Margin="-8,6,0,4"
+                         CloseButtonClick="UpdateInfo_CloseButtonClick">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="UpdateInfoButton" Content="Restart and update" Click="UpdateInfoButton_Click" IsTabStop="False" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
                 <TextBlock x:Name="FlashText" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,8,2"
                            Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <Grid ColumnSpacing="2">

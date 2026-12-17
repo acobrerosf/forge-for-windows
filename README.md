@@ -86,10 +86,18 @@ A tray app for watching and managing Laravel Forge servers on Windows. It's a po
 
 Download the latest **setup.exe** from [Releases](https://github.com/acobrerosf/forge-for-windows/releases)
 (`x64` for most PCs, `arm64` for Windows on ARM) and run it. It installs for you only, with no admin
-rights, and adds Forge for Windows to the Start menu and to Settings › Apps for uninstalling. To
-update, run a newer setup; your accounts and tokens are kept. The installer isn't code-signed, so
-Windows may say it's from an unknown publisher: choose **More info › Run anyway**. Each release also
-has a portable zip that runs without installing.
+rights, and adds Forge for Windows to the Start menu and to Settings › Apps for uninstalling. The
+installer isn't code-signed, so Windows may say it's from an unknown publisher: choose **More info ›
+Run anyway**. Each release also has a portable zip that runs without installing.
+
+**Updates arrive by themselves.** The app looks for a newer release on GitHub a minute after it starts
+and then every 6 hours. An installed copy downloads the new setup in the background and checks it
+against the SHA-256 GitHub publishes for it, then says so in a toast, in the flyout, in the tray menu
+and on Settings › About. Nothing installs until you choose **Restart and update**: the setup then runs
+quietly and starts the app again, keeping your accounts, settings and tokens. A portable copy is only
+told about a new version, with a link to download it. Settings › About has **Check for updates** and
+the **Check for updates automatically** switch (`checkForUpdates` in `state.json`). Running a newer
+setup by hand still works too.
 
 ### From source
 
@@ -164,6 +172,10 @@ What is stored where:
 - **SSH keys:** the app reads only the `.pub` files at the top of `%USERPROFILE%\.ssh`, when the SSH keys
   tab opens, and a `.pub` file you choose yourself. It never opens a private key file, and never stores what it read.
 - **Your public IP:** looked up from api.ipify.org only when you press **Look up my IP**. It is not stored or logged.
+- **Updates:** the app asks `api.github.com` for this repository's latest release and downloads its setup
+  from `github.com` (which hands the file over from GitHub's download storage), nothing else. No token or
+  account is sent. A downloaded setup waits in `%LOCALAPPDATA%\ForgeForWindows\updates` until it is
+  installed. Debug builds never check.
 - **"Start with Windows":** `HKCU\...\Run\ForgeForWindows`. The app then starts with `--background`.
 
 ## Rate limit
@@ -222,7 +234,8 @@ powershell -ExecutionPolicy Bypass -File tools\sandbox.ps1 -Build
 
 `-Build` publishes and compiles a fresh installer first, and without it the newest `dist\*-x64-setup.exe`
 is used. `-Portable` runs `publish\win-x64` without installing, and `-FromGitHub` installs the latest
-published release, exactly what a new user gets. Windows 11 Pro and Enterprise include Sandbox but
+published release, exactly what a new user gets. `-Build -Version 0.5.0` builds an older version, to try
+the in-app update end to end: it finds the latest release, downloads it and offers **Restart and update**. Windows 11 Pro and Enterprise include Sandbox but
 leave it off: turn it on in *Turn Windows features on or off* > *Windows Sandbox*.
 
 **Use a token without write scopes for testing**, in the dev profile and in Sandbox alike. Isolation
@@ -245,9 +258,10 @@ what makes a stray click unable to deploy or restart anything.
   - `Api/` holds the HTTP client and the rate budget.
   - `Service/ForgeService` is the poller, notifications, reads, writes and the command/recipe run watch.
   - `Setup/` holds the saved state and `AppProfile`, which keeps a dev profile's data apart.
+  - `Updates/` reads GitHub's latest release and holds the update rules: which version is newer, which setup fits, where it may come from.
 - `Forge.Core.Tests/` has xUnit tests: model rules, plus the service against a fake client.
 - `Forge.App/` is the WinUI 3 shell: the tray icon (H.NotifyIcon), the flyout, the expanded window,
-  settings and toasts.
+  settings, toasts and the updater (`Services/Updater.cs`).
 - `tools/install.ps1` and `uninstall.ps1` install from source; `installer.iss` is the Inno Setup installer
   the release workflow builds; `sandbox.ps1` tries a build in Windows Sandbox; `make-icon.ps1`
   regenerates `Forge.App/Assets/forge.ico`.

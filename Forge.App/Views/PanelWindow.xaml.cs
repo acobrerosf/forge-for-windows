@@ -34,6 +34,11 @@ public sealed partial class PanelWindow : Window
     private readonly Action _openSettings;
     /// <summary>Opens the expanded window, on a site when given one (organization slug, site key).</summary>
     private readonly Action<string?, string?, string?, string?> _openWindow;
+    /// <summary>Installs the downloaded update (installed copy) or opens its page (portable copy).</summary>
+    private readonly Action _applyUpdate;
+    /// <summary>The version whose banner was closed; it stays closed until a newer one is offered or the app restarts.</summary>
+    private string _updateDismissed = "";
+    private string _updateShown = "";
     private readonly List<Nav> _nav = [new NavTree()];
     private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
     private readonly DispatcherQueueTimer _flashTimer;
@@ -63,11 +68,13 @@ public sealed partial class PanelWindow : Window
     private long _hiddenAtMs;
     private IReadOnlyList<string>? _paneShown;
 
-    public PanelWindow(ForgeService service, Action openSettings, Action<string?, string?, string?, string?> openWindow)
+    public PanelWindow(ForgeService service, Action openSettings, Action<string?, string?, string?, string?> openWindow,
+        Action applyUpdate)
     {
         _service = service;
         _openSettings = openSettings;
         _openWindow = openWindow;
+        _applyUpdate = applyUpdate;
         InitializeComponent();
 
         var queue = DispatcherQueue;
@@ -2006,6 +2013,30 @@ public sealed partial class PanelWindow : Window
     private void RefreshButton_Click(object sender, RoutedEventArgs e) => Refresh();
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) => _openSettings();
+
+    // ------------------------------------------------------------- update banner
+
+    /// <param name="installed">Whether this copy is installed: an installed copy is offered only a page when the release has no setup it can use.</param>
+    internal void OnUpdateChanged(UpdateState state, bool installed)
+    {
+        if (!state.Offers || state.Release!.Version == _updateDismissed)
+        {
+            UpdateInfo.IsOpen = false;
+            return;
+        }
+        var ready = state.Stage == UpdateStage.Ready;
+        _updateShown = state.Release.Version;
+        UpdateInfo.Title = ready ? $"Version {_updateShown} is ready" : $"Version {_updateShown} is available";
+        UpdateInfo.Message = ready ? "Restarting installs it; your accounts and settings are kept."
+            : installed ? "This release has no setup the app can install on this PC, so download it from GitHub."
+            : "This copy isn't installed, so download it from GitHub.";
+        UpdateInfoButton.Content = ready ? "Restart and update" : "Download";
+        UpdateInfo.IsOpen = true;
+    }
+
+    private void UpdateInfoButton_Click(object sender, RoutedEventArgs e) => _applyUpdate();
+
+    private void UpdateInfo_CloseButtonClick(InfoBar sender, object args) => _updateDismissed = _updateShown;
 
     private void WindowButton_Click(object sender, RoutedEventArgs e) => OpenWindow();
 

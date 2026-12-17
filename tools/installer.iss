@@ -8,6 +8,11 @@
 ;
 ; Built by .github/workflows/release.yml; by hand, after a publish:
 ;   iscc /DAppVersion=1.2.3 /DArch=x64 /DSourceDir=..\publish\win-x64 tools\installer.iss
+;
+; The app updates itself by downloading a newer release's setup and running it with
+;   /SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /RELAUNCH=1
+; RELAUNCH starts the app again when the install is done (see [Run] and Relaunch below), and
+; also when it failed, after saying so (see DeinitializeSetup below).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -21,6 +26,8 @@
 
 #define AppName "Forge for Windows"
 #define AppExe "ForgeForWindows.exe"
+#define AppDir "{localappdata}\Programs\ForgeForWindows"
+#define ReleasesUrl "https://github.com/acobrerosf/forge-for-windows/releases"
 
 [Setup]
 ; Never change the AppId: Windows matches upgrades and the uninstaller by it.
@@ -31,8 +38,8 @@ AppVerName={#AppName} {#AppVersion}
 AppPublisher=acobrerosf
 AppPublisherURL=https://github.com/acobrerosf/forge-for-windows
 AppSupportURL=https://github.com/acobrerosf/forge-for-windows/issues
-AppUpdatesURL=https://github.com/acobrerosf/forge-for-windows/releases
-DefaultDirName={localappdata}\Programs\ForgeForWindows
+AppUpdatesURL={#ReleasesUrl}
+DefaultDirName={#AppDir}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -75,11 +82,44 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
+; The app's own updater runs the setup with /SILENT ... /RELAUNCH=1 after quitting itself: start it again
+; afterwards, in the tray. (The entry above is skipped in silent installs.)
+Filename: "{app}\{#AppExe}"; Parameters: "--background"; Flags: nowait; Check: Relaunch
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#AppExe} /F"; Flags: runhidden; RunOnceId: "StopForge"
 
 [Code]
+var
+  // Set once the files are in place; still False in DeinitializeSetup when the install failed.
+  Installed: Boolean;
+
+// /RELAUNCH=1 on the command line: set by the in-app updater, never by a person running the setup.
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then Installed := True;
+end;
+
+// An update started by the app that failed (a full disk, a locked file): the app has quit for it and
+// /SUPPRESSMSGBOXES hid the error, so say so (MsgBox isn't suppressed) and start the app again if it is still there.
+procedure DeinitializeSetup;
+var
+  App: String;
+  Code: Integer;
+begin
+  if not Relaunch or Installed then Exit;
+  MsgBox('{#AppName} could not be updated to {#AppVersion}.' + #13#10#13#10 +
+    'Try Restart and update again later, or download the setup from {#ReleasesUrl}', mbError, MB_OK);
+  App := ExpandConstant('{#AppDir}\{#AppExe}');
+  if FileExists(App) then
+    Exec(App, '--background', ExtractFileDir(App), SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 // A running copy (the one tools\install.ps1 started, say) is stopped before files are replaced.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var

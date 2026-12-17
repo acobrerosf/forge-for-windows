@@ -62,7 +62,7 @@
                 <NavigationViewItem Content="Notifications" Tag="notifications">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xEA8F;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="About" Tag="about">
+                <NavigationViewItem Content="About" Tag="about" x:Name="AboutItem">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
@@ -205,12 +205,36 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="32" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Image x:Name="AboutIcon" Width="24" Height="24" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Forge for Windows" />
                                     <TextBlock x:Name="VersionText" Style="{StaticResource CardCaption}" />
+                                    <TextBlock x:Name="UpdateStatusText" Style="{StaticResource CardCaption}" />
+                                    <HyperlinkButton x:Name="WhatsNewLink" Content="What's new" Padding="0" Margin="0,2,0,0"
+                                                     Visibility="Collapsed" Click="WhatsNewLink_Click" />
                                 </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <ProgressRing x:Name="UpdateRing" IsActive="False" Width="20" Height="20" />
+                                    <Button x:Name="UpdateButton" Content="Check for updates" Click="UpdateButton_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsCard}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE895;" FontSize="16" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Check for updates automatically" />
+                                    <TextBlock x:Name="AutoUpdateHelp" Style="{StaticResource CardCaption}" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="2" x:Name="AutoUpdateSwitch" MinWidth="0" VerticalAlignment="Center" OnContent="On" OffContent="Off"
+                                              Toggled="Setting_Changed" AutomationProperties.Name="Check for updates automatically" />
                             </Grid>
                         </Border>
                         <Border Style="{StaticResource SettingsCard}">

@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using Forge.App.Services;
 using Forge.Core.Model;
 using Forge.Core.Service;
 using H.NotifyIcon;
@@ -17,19 +18,23 @@ internal sealed class TrayIconController : IDisposable
     private readonly TaskbarIcon _icon;
     private readonly DispatcherQueueTimer _pulse;
     private readonly ToggleMenuFlyoutItem _notifyItem;
+    private readonly MenuFlyout _menu;
+    /// <summary>"Restart to update to X", above Settings while an update is offered; out of the menu otherwise.</summary>
+    private readonly MenuFlyoutItem _updateItem;
     private readonly Func<bool> _notifying;
     private Badge _badge = Badge.Warn;
     private bool _lit = true;
 
     /// <param name="notifying">Whether deployment toasts are on.</param>
     /// <param name="setNotifying">Turns them on or off, as the Notifications switch in Settings does.</param>
+    /// <param name="applyUpdate">Installs the downloaded update, or opens its page for a portable copy.</param>
     public TrayIconController(Action toggle, Action openWindow, Action settings, Action refresh, Action quit,
-        Func<bool> notifying, Action<bool> setNotifying)
+        Func<bool> notifying, Action<bool> setNotifying, Action applyUpdate)
     {
         _notifying = notifying;
         // The Windows tray convention: the default action first, then quick switches, then Quit last.
         // (The menu is drawn natively, which ignores font weight, so the default item can't be bold.)
-        var menu = new MenuFlyout();
+        var menu = _menu = new MenuFlyout();
         menu.Items.Add(new MenuFlyoutItem { Text = "Open Forge", Command = new RelayCommand(toggle) });
         menu.Items.Add(new MenuFlyoutItem { Text = "Open in a window", Command = new RelayCommand(openWindow) });
         menu.Items.Add(new MenuFlyoutItem { Text = "Refresh now", Command = new RelayCommand(refresh) });
@@ -46,6 +51,7 @@ internal sealed class TrayIconController : IDisposable
             }),
         };
         menu.Items.Add(_notifyItem);
+        _updateItem = new MenuFlyoutItem { Command = new RelayCommand(applyUpdate) };
         menu.Items.Add(new MenuFlyoutItem { Text = "Settings", Command = new RelayCommand(settings) });
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(new MenuFlyoutItem { Text = "Quit Forge", Command = new RelayCommand(quit) });
@@ -89,6 +95,28 @@ internal sealed class TrayIconController : IDisposable
         _icon.UpdateIcon(IconFactory.Get(badge, true));
         if (badge == Badge.Busy) _pulse.Start();
         else _pulse.Stop();
+    }
+
+    /// <summary>
+    /// Adds, renames or removes the update item. The menu is drawn natively from the flyout's items, so
+    /// the item is taken out rather than hidden.
+    /// </summary>
+    public void ShowUpdate(UpdateState state)
+    {
+        var text = (state.Stage, state.Release) switch
+        {
+            (UpdateStage.Ready, { } release) => $"Restart to update to {release.Version}",
+            (UpdateStage.Available, { } release) => $"Download version {release.Version}",
+            _ => "",
+        };
+        var index = _menu.Items.IndexOf(_updateItem);
+        if (text == "")
+        {
+            if (index >= 0) _menu.Items.RemoveAt(index);
+            return;
+        }
+        _updateItem.Text = text;
+        if (index < 0) _menu.Items.Insert(_menu.Items.IndexOf(_notifyItem) + 1, _updateItem);
     }
 
     public void Dispose()

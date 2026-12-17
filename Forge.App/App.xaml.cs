@@ -21,6 +21,9 @@ public partial class App : Application
     private PanelWindow? _panel;
     private SettingsWindow? _settings;
     private ForgeWindow? _window;
+    private Updater _updater = null!;
+    /// <summary>The last version a toast announced, so each one is toasted once a run.</summary>
+    private string _toastedVersion = "";
     private bool _quitting;
 
     public App()
@@ -41,17 +44,21 @@ public partial class App : Application
         _service = new ForgeService(new ForgeClient(), new WindowsCredentialStore(), new StateStore());
 
         Notifications.Initialize(args => _ui.TryEnqueue(() => OnToast(args)));
+        _updater = new Updater(() => _service.Setup.Settings.CheckForUpdates);
 
-        _panel = new PanelWindow(_service, OpenSettings, OpenWindow);
+        _panel = new PanelWindow(_service, OpenSettings, OpenWindow, ApplyUpdate);
         _tray = new TrayIconController(TogglePanel, () => OpenWindow(null, null), OpenSettings, _service.RefreshNow, Quit,
             () => _service.Setup.Settings.NotifyDeployments,
-            on => _service.UpdateSettings(_service.Setup.Settings with { NotifyDeployments = on }));
+            on => _service.UpdateSettings(_service.Setup.Settings with { NotifyDeployments = on }),
+            ApplyUpdate);
 
         _service.Changed += () => _ui.TryEnqueue(OnServiceChanged);
         _service.DeploymentChanged += notice => _ui.TryEnqueue(() => Notifications.ShowDeployment(notice));
+        _updater.Changed += () => _ui.TryEnqueue(OnUpdateChanged);
         AppInstance.GetCurrent().Activated += (_, e) => _ui.TryEnqueue(() => OnActivated(e, launch: false));
 
         _service.Start();
+        _updater.Start();
         StartupRegistration.Sync(_service.Setup.Settings.StartWithWindows);
         OnServiceChanged();
 
@@ -109,6 +116,55 @@ public partial class App : Application
     }
 #endif
 
+    /// <summary>The updater moved on: every place that offers the update follows, and a new version is toasted once.</summary>
+    private void OnUpdateChanged()
+    {
+        if (_quitting) return;
+        var state = _updater.State;
+        _tray?.ShowUpdate(state);
+        _panel?.OnUpdateChanged(state, _updater.IsInstalled);
+        _settings?.OnUpdateChanged();
+        if (state.Offers && state.Release!.Version != _toastedVersion)
+        {
+            _toastedVersion = state.Release.Version;
+            Notifications.ShowUpdate(state.Release.Version, state.Stage == UpdateStage.Ready);
+        }
+    }
+
+    /// <summary>
+    /// "Restart and update" (installed: runs the downloaded setup, which starts the app again) or
+    /// "Download" (portable: opens the release page). Only ever acts on what the updater has checked.
+    /// </summary>
+    private async void ApplyUpdate()
+    {
+        var state = _updater.State;
+        switch (state.Stage)
+        {
+            case UpdateStage.Available:
+                Shell.OpenUrl(state.ReleasePage);
+                break;
+            case UpdateStage.Ready:
+                if (await _updater.InstallAsync()) Quit();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The update toast's "Restart and update", which can be clicked from Action Center long after it was shown:
+    /// in a new run the updater hasn't checked yet, so check now and show Settings › About, where the update appears.
+    /// </summary>
+    private void ApplyUpdateFromToast()
+    {
+        if (_updater.State.Offers)
+        {
+            ApplyUpdate();
+            return;
+        }
+        OpenSettings(about: true);
+        // A check already under way is left to finish.
+        _ = _updater.CheckNowAsync();
+    }
+
     /// <summary>A click on a deployment toast (the body opens the site) or on one of its buttons.</summary>
     private void OnToast(IDictionary<string, string> args)
     {
@@ -120,6 +176,13 @@ public partial class App : Application
 #endif
         switch (args.TryGetValue("action", out var action) ? action : "open")
         {
+            // The update toast's buttons carry no address: they act on what the updater has checked.
+            case "update":
+                ApplyUpdateFromToast();
+                break;
+            case "releasenotes":
+                Shell.OpenUrl(_updater.State.ReleasePage);
+                break;
             case "log" when org is not null && siteKey is not null:
                 _panel?.ShowDeploymentLog(org, siteKey);
                 break;
@@ -154,21 +217,25 @@ public partial class App : Application
         _window.ShowAndFocus(org, siteKey, tab, serverId);
     }
 
-    private void OpenSettings()
+    private void OpenSettings() => OpenSettings(about: false);
+
+    /// <param name="about">Open on About (the update), rather than where it was or on Accounts.</param>
+    private void OpenSettings(bool about)
     {
         _panel?.HidePanel();
         if (_settings is null)
         {
-            _settings = new SettingsWindow(_service);
+            _settings = new SettingsWindow(_service, _updater, ApplyUpdate);
             _settings.Closed += (_, _) => _settings = null;
         }
-        _settings.ShowAndFocus();
+        _settings.ShowAndFocus(about);
     }
 
     private async void Quit()
     {
         if (_quitting) return;
         _quitting = true;
+        _updater.Dispose();
         _tray?.Dispose();
         _tray = null;
         _settings?.Close();

@@ -1,0 +1,58 @@
+{
+  "url": "https://api.github.com/repos/acobrerosf/forge-for-windows/releases/486731386",
+  "html_url": "https://github.com/acobrerosf/forge-for-windows/releases/tag/v0.5.1",
+  "id": 486731386,
+  "tag_name": "v0.5.1",
+  "name": "v0.5.1",
+  "draft": false,
+  "prerelease": false,
+  "created_at": "2026-12-17T17:02:06Z",
+  "published_at": "2026-12-17T17:06:04Z",
+  "body": "## What's new\n\nA fix release.\n\nUpdating: run the newer setup; your accounts, settings and tokens are kept.\n",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/acobrerosf/forge-for-windows/releases/assets/896868061",
+      "id": 896868061,
+      "name": "ForgeForWindows-0.5.1-arm64-portable.zip",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 96339384,
+      "digest": "sha256:2c00613a806a31f106f9e1ccfc18199384c6e9ded49ae50d3753d2309aba3626",
+      "created_at": "2026-12-17T17:05:35Z",
+      "browser_download_url": "https://github.com/acobrerosf/forge-for-windows/releases/download/v0.5.1/ForgeForWindows-0.5.1-arm64-portable.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/acobrerosf/forge-for-windows/releases/assets/896868060",
+      "id": 896868060,
+      "name": "ForgeForWindows-0.5.1-arm64-setup.exe",
+      "content_type": "application/x-msdos-program",
+      "state": "uploaded",
+      "size": 64372897,
+      "digest": "sha256:c461f395c814a0205f0872dc4cf87d35d66e20ebda4e7fbab355a6dc9b2e6aac",
+      "created_at": "2026-12-17T17:05:35Z",
+      "browser_download_url": "https://github.com/acobrerosf/forge-for-windows/releases/download/v0.5.1/ForgeForWindows-0.5.1-arm64-setup.exe"
+    },
+    {
+      "url": "https://api.github.com/repos/acobrerosf/forge-for-windows/releases/assets/896868064",
+      "id": 896868064,
+      "name": "ForgeForWindows-0.5.1-x64-portable.zip",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 98717084,
+      "digest": "sha256:54069c9cc2072f464341ddba2dc2761aef3a799964253f6520a16a2b19ced301",
+      "created_at": "2026-12-17T17:05:35Z",
+      "browser_download_url": "https://github.com/acobrerosf/forge-for-windows/releases/download/v0.5.1/ForgeForWindows-0.5.1-x64-portable.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/acobrerosf/forge-for-windows/releases/assets/896868059",
+      "id": 896868059,
+      "name": "ForgeForWindows-0.5.1-x64-setup.exe",
+      "content_type": "application/x-msdos-program",
+      "state": "uploaded",
+      "size": 66800052,
+      "digest": "sha256:ab94973394ec0e0a519f863e7d5b2c4e39eb4431671848df417b5219a651ab10",
+      "created_at": "2026-12-17T17:05:35Z",
+      "browser_download_url": "https://github.com/acobrerosf/forge-for-windows/releases/download/v0.5.1/ForgeForWindows-0.5.1-x64-setup.exe"
+    }
+  ]
+}

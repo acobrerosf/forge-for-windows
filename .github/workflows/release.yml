@@ -103,4 +103,4 @@ jobs:
 
             Windows may warn that the installer is from an unknown publisher, because it isn't code-signed. Choose **More info › Run anyway**.
 
-            Updating: run the newer setup; your accounts, settings and tokens are kept.
+            Updating: the app offers new versions itself (Restart and update), or run the newer setup; your accounts, settings and tokens are kept.

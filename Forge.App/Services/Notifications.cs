@@ -8,7 +8,7 @@ namespace Forge.App.Services;
 /// <summary>
 /// Deployment toasts. Clicking the toast opens the site; its buttons open the
 /// deployment log, the site or the site in Forge. Every address is re-validated
-/// on the way out.
+/// on the way out. Also the toast for a new version of the app.
 /// </summary>
 internal static class Notifications
 {
@@ -68,6 +68,41 @@ internal static class Notifications
 #if DEBUG
             Log.Write($"Toast: {headline} — {notice.Description}");
 #endif
+        }
+        catch (Exception e)
+        {
+            Log.Write("Toast failed: " + e.Message);
+        }
+    }
+
+    /// <summary>
+    /// A newer version. <paramref name="ready"/>: downloaded and checked, so the main button installs it
+    /// (and the app restarts); otherwise (a portable copy) it opens the release page to download it.
+    /// The toast itself opens the release page; nothing installs without the button. Independent of the
+    /// deployment-notifications switch.
+    /// </summary>
+    public static void ShowUpdate(string version, bool ready)
+    {
+        if (!_registered) return;
+        var builder = new AppNotificationBuilder()
+            .AddArgument("action", "releasenotes")
+            .AddText(ready ? $"Forge for Windows {version} is ready" : $"Forge for Windows {version} is available")
+            .AddText(ready
+                ? "Restart to update. Your accounts, settings and tokens are kept."
+                : "Download it from GitHub to update this copy.");
+        if (ready)
+        {
+            builder.AddButton(new AppNotificationButton("Restart and update").AddArgument("action", "update"));
+            builder.AddButton(new AppNotificationButton("What's new").AddArgument("action", "releasenotes"));
+        }
+        else
+        {
+            builder.AddButton(new AppNotificationButton("Download").AddArgument("action", "releasenotes"));
+        }
+
+        try
+        {
+            AppNotificationManager.Default.Show(builder.BuildNotification());
         }
         catch (Exception e)
         {

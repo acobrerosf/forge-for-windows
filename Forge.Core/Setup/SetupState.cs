@@ -19,6 +19,8 @@ public sealed record AppSettings
 
     public int RefreshIntervalSec { get; init; } = 60;
     public bool NotifyDeployments { get; init; } = true;
+    /// <summary>Look for a newer release on GitHub every few hours (installed copies also download it, but never install it unasked).</summary>
+    public bool CheckForUpdates { get; init; } = true;
     public bool StartWithWindows { get; init; }
     public string DashboardUrlTemplate { get; init; } = ForgeText.DefaultDashboardTemplate;
 
@@ -112,6 +114,8 @@ public sealed record SetupState
                 ? (int)Json.Num(r) : defaults.RefreshIntervalSec,
             NotifyDeployments = Json.Get(s, "notifyDeployments") is JsonValue n && n.TryGetValue<bool>(out var nb)
                 ? nb : defaults.NotifyDeployments,
+            CheckForUpdates = Json.Get(s, "checkForUpdates") is JsonValue u && u.TryGetValue<bool>(out var ub)
+                ? ub : defaults.CheckForUpdates,
             StartWithWindows = Json.IsTrue(Json.Get(s, "startWithWindows")),
             DashboardUrlTemplate = Json.Str(Json.Get(s, "dashboardUrlTemplate")),
             EnvSaveOverrides = ReadEnvOverrides(Json.Get(s, "envSaveOverrides")),
@@ -160,6 +164,7 @@ public sealed record SetupState
             {
                 ["refreshIntervalSec"] = Settings.RefreshIntervalSec,
                 ["notifyDeployments"] = Settings.NotifyDeployments,
+                ["checkForUpdates"] = Settings.CheckForUpdates,
                 ["startWithWindows"] = Settings.StartWithWindows,
                 ["dashboardUrlTemplate"] = Settings.DashboardUrlTemplate,
                 ["envSaveOverrides"] = envOverrides,

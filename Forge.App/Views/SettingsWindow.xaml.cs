@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Forge.App.Services;
 using Forge.Core.Model;
@@ -23,15 +22,20 @@ namespace Forge.App.Views;
 public sealed partial class SettingsWindow : Window
 {
     private readonly ForgeService _service;
+    private readonly Updater _updater;
+    /// <summary>Installs the ready update, or opens its page for a portable copy.</summary>
+    private readonly Action _applyUpdate;
     private ForgeUser? _verifiedUser;
     private string _verifiedToken = "";
     private bool _loading;
     /// <summary>Which account cards are open, so a background refresh redrawing them doesn't fold them shut.</summary>
     private readonly HashSet<string> _openAccounts = new(StringComparer.Ordinal);
 
-    public SettingsWindow(ForgeService service)
+    internal SettingsWindow(ForgeService service, Updater updater, Action applyUpdate)
     {
         _service = service;
+        _updater = updater;
+        _applyUpdate = applyUpdate;
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarArea);
@@ -59,10 +63,18 @@ public sealed partial class SettingsWindow : Window
         // Braces would be read as markup extensions in XAML.
         TemplateHelp.Text = "Used by Open in Forge. {org} is the organization slug, {server} the server's slug, "
                             + "{serverId} its id and {site} the site id. A server's link drops the {site} part.";
-        VersionText.Text = "Version " + Version();
+        VersionText.Text = "Version " + AppVersion.Current;
+        AutoUpdateHelp.Text = !Updater.Enabled
+            ? $"Not available in the {AppProfile.Name} profile: a development build never updates."
+            : _updater.IsInstalled
+                ? "Looks at GitHub every 6 hours and downloads a new version in the background. Nothing installs until you choose Restart and update."
+                : "Looks at GitHub every 6 hours. This copy isn't installed, so a new version is only announced, for you to download.";
+        // The Check for updates button follows the state in RenderUpdate.
+        AutoUpdateSwitch.IsEnabled = Updater.Enabled;
         AddPath("Settings", _service.SetupPath);
         AddPath("Log", Log.Path);
         AddPath("Tokens", $"Credential Manager › Windows Credentials › {WindowsCredentialStore.TargetPrefix}<account>");
+        if (Updater.Enabled && _updater.IsInstalled) AddPath("Downloaded updates", Updater.Folder);
         AddPath("Start-up entry", AppProfile.IsDefault
             ? @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ForgeForWindows"
             : $"None: the {AppProfile.Name} profile never starts with Windows");
@@ -75,13 +87,16 @@ public sealed partial class SettingsWindow : Window
 
         LoadSettings();
         RenderAccounts();
+        RenderUpdate();
         Nav.SelectedItem = AccountsItem;
     }
 
-    public void ShowAndFocus()
+    /// <param name="about">Open on About, where the update is shown (the update toast's button when there is nothing to install yet).</param>
+    public void ShowAndFocus(bool about = false)
     {
+        if (about) Nav.SelectedItem = AboutItem;
         // Nothing set up yet: the only useful thing here is adding a token, so open straight onto it.
-        if (_service.Setup.Accounts.Count == 0)
+        else if (_service.Setup.Accounts.Count == 0)
         {
             Nav.SelectedItem = AccountsItem;
             AddExpander.IsExpanded = true;
@@ -99,12 +114,17 @@ public sealed partial class SettingsWindow : Window
         {
             NotifySwitch.IsOn = _service.Setup.Settings.NotifyDeployments;
             StartupSwitch.IsOn = _service.Setup.Settings.StartWithWindows;
+            AutoUpdateSwitch.IsOn = _service.Setup.Settings.CheckForUpdates;
         }
         finally
         {
             _loading = false;
         }
+        // Before the first check the update line depends on the automatic-checks setting.
+        RenderUpdate();
     }
+
+    public void OnUpdateChanged() => RenderUpdate();
 
     // ------------------------------------------------------------ sections
 
@@ -115,14 +135,6 @@ public sealed partial class SettingsWindow : Window
         GeneralPage.Visibility = tag == "general" ? Visibility.Visible : Visibility.Collapsed;
         NotificationsPage.Visibility = tag == "notifications" ? Visibility.Visible : Visibility.Collapsed;
         AboutPage.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private static string Version()
-    {
-        var version = typeof(SettingsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                      ?? typeof(SettingsWindow).Assembly.GetName().Version?.ToString() ?? "";
-        var plus = version.IndexOf('+');
-        return plus > 0 ? version[..plus] : version;
     }
 
     private void AddPath(string label, string value)
@@ -156,6 +168,7 @@ public sealed partial class SettingsWindow : Window
             IntervalBox.Value = s.RefreshIntervalSec;
             NotifySwitch.IsOn = s.NotifyDeployments;
             StartupSwitch.IsOn = s.StartWithWindows;
+            AutoUpdateSwitch.IsOn = s.CheckForUpdates;
             TemplateBox.Text = s.DashboardUrlTemplate;
         }
         finally
@@ -176,6 +189,7 @@ public sealed partial class SettingsWindow : Window
             RefreshIntervalSec = interval,
             NotifyDeployments = NotifySwitch.IsOn,
             StartWithWindows = StartupSwitch.IsOn,
+            CheckForUpdates = AutoUpdateSwitch.IsOn,
             DashboardUrlTemplate = TemplateBox.Text,
         }).Normalized();
         _service.UpdateSettings(settings);
@@ -199,6 +213,47 @@ public sealed partial class SettingsWindow : Window
         e.Handled = true;
         ApplySettings();
     }
+
+    // ------------------------------------------------------------ updates
+
+    /// <summary>The About card's update line and its one button, which checks, installs or downloads as the state allows.</summary>
+    private void RenderUpdate()
+    {
+        var state = _updater.State;
+        var version = state.Release?.Version ?? "";
+        var busy = state.Stage is UpdateStage.Checking or UpdateStage.Downloading;
+        UpdateStatusText.Text = !Updater.Enabled ? $"Updates are off in the {AppProfile.Name} profile"
+            : state.Stage switch
+            {
+                UpdateStage.Checking => "Checking for updates…",
+                UpdateStage.Downloading => state.Percent >= 0 ? $"Downloading {version}… {state.Percent}%" : $"Downloading {version}…",
+                UpdateStage.Ready => $"{version} is ready. Restart to install it.",
+                UpdateStage.Available => $"{version} is available on GitHub",
+                UpdateStage.Failed => state.Error,
+                _ when state.CheckedAt is { } at => $"Up to date (checked at {at:t})",
+                _ => _service.Setup.Settings.CheckForUpdates ? "Checks for updates shortly after the app starts" : "Not checked yet",
+            };
+        UpdateStatusText.Foreground = state.Stage == UpdateStage.Failed ? Palette.For(Tone.Bad)
+            : state.Offers ? Palette.Accent : Palette.Secondary;
+        WhatsNewLink.Visibility = state.Release is not null && state.Stage != UpdateStage.Failed ? Visibility.Visible : Visibility.Collapsed;
+        UpdateRing.IsActive = busy;
+        UpdateButton.Content = state.Stage switch
+        {
+            UpdateStage.Ready => "Restart and update",
+            UpdateStage.Available => "Download",
+            _ => "Check for updates",
+        };
+        UpdateButton.Style = (Style)Application.Current.Resources[state.Offers ? "AccentButtonStyle" : "DefaultButtonStyle"];
+        UpdateButton.IsEnabled = Updater.Enabled && !busy;
+    }
+
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updater.State.Offers) _applyUpdate();
+        else await _updater.CheckNowAsync();
+    }
+
+    private void WhatsNewLink_Click(object sender, RoutedEventArgs e) => Shell.OpenUrl(_updater.State.ReleasePage);
 
     // ------------------------------------------------------------ accounts
 
