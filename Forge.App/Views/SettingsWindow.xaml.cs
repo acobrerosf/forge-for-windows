@@ -170,13 +170,14 @@ public sealed partial class SettingsWindow : Window
         if (_loading) return;
         var current = _service.Setup.Settings;
         var interval = double.IsNaN(IntervalBox.Value) ? current.RefreshIntervalSec : (int)IntervalBox.Value;
-        var settings = new AppSettings
+        // "with" keeps what this window doesn't show (each site's environment-save choices).
+        var settings = (current with
         {
             RefreshIntervalSec = interval,
             NotifyDeployments = NotifySwitch.IsOn,
             StartWithWindows = StartupSwitch.IsOn,
             DashboardUrlTemplate = TemplateBox.Text,
-        }.Normalized();
+        }).Normalized();
         _service.UpdateSettings(settings);
         if (settings.StartWithWindows != current.StartWithWindows) StartupRegistration.Sync(settings.StartWithWindows);
         // Normalizing can change what was typed (an interval out of range, a blank template); show what was kept.

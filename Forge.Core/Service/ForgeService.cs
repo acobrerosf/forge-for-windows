@@ -174,6 +174,19 @@ public sealed partial class ForgeService : IAsyncDisposable
 
     public void UpdateSettings(AppSettings settings) => ApplySetup(Setup with { Settings = settings.Normalized() });
 
+    /// <summary>
+    /// Remembers a site's environment-save Cache and Queues. Unlike <see cref="ApplySetup"/> it does not
+    /// refresh: nothing polled depends on it, so a toggle costs no request.
+    /// </summary>
+    public void RememberEnvOptions(string siteKey, EnvSaveOptions options)
+    {
+        var setup = Setup;
+        if (setup.Settings.EnvOptionsFor(siteKey) == options) return;
+        var next = setup with { Settings = setup.Settings.WithEnvOptions(siteKey, options) };
+        _store.Save(next);
+        lock (_lock) Setup = next;
+    }
+
     /// <summary>Checks a token before it is stored: who it belongs to and which organizations it can see.</summary>
     public async Task<(ForgeUser? User, IReadOnlyList<Organization> Orgs, string? Error)> VerifyTokenAsync(string token, CancellationToken ct = default)
     {

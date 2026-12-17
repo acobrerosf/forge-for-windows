@@ -46,6 +46,42 @@ public class ConfigModelTests
     }
 
     [Fact]
+    public void The_environment_save_sends_cache_and_queues_when_given()
+    {
+        var both = Actions.SaveConfig("acme", Site, ConfigFile.Environment, "A=2\n", envOptions: new EnvSaveOptions(true, true));
+        Assert.Equal("""{"environment":"A=2\n","cache":true,"queues":true}""", both.Body!.ToJsonString());
+        var cacheOnly = Actions.SaveConfig("acme", Site, ConfigFile.Environment, "A=2\n", envOptions: new EnvSaveOptions(true, false));
+        Assert.Equal("""{"environment":"A=2\n","cache":true,"queues":false}""", cacheOnly.Body!.ToJsonString());
+
+        Assert.Equal("""{"environment":"A=2\n"}""", Actions.SaveConfig("acme", Site, ConfigFile.Environment, "A=2\n").Body!.ToJsonString());
+        foreach (var other in new[] { ConfigFile.DeployScript, ConfigFile.Nginx })
+        {
+            var body = Actions.SaveConfig("acme", Site, other, "x", envOptions: EnvSaveOptions.Default).Body!;
+            Assert.False(body.ContainsKey("cache"));
+            Assert.False(body.ContainsKey("queues"));
+        }
+    }
+
+    [Theory]
+    [InlineData("laravel", true)]
+    [InlineData("Laravel", true)]
+    [InlineData("STATAMIC", true)]
+    [InlineData("wordpress", false)]
+    [InlineData("php", false)]
+    [InlineData("", false)]
+    public void Only_laravel_and_statamic_sites_have_env_hooks(string appType, bool expected) =>
+        Assert.Equal(expected, (Site with { AppType = appType }).SupportsEnvHooks);
+
+    [Fact]
+    public void The_confirm_sentence_names_what_forge_will_do()
+    {
+        Assert.Equal("After saving, Forge will cache the config and restart queues.", EnvSaveOptions.Default.AfterSave());
+        Assert.Contains("won't restart queues", new EnvSaveOptions(true, false).AfterSave());
+        Assert.Contains("won't cache the config", new EnvSaveOptions(false, true).AfterSave());
+        Assert.Contains("won't cache the config or restart queues", new EnvSaveOptions(false, false).AfterSave());
+    }
+
+    [Fact]
     public void A_site_that_is_gone_cannot_be_saved()
     {
         var spec = Actions.SaveConfig("acme", null, ConfigFile.Nginx, "x");
@@ -72,6 +108,17 @@ public class ConfigModelTests
         Assert.Equal("", Parse.ConfigDocument(JsonNode.Parse("""{"data":{"attributes":{"content":null}}}"""))!.Content);
         Assert.Null(Parse.ConfigDocument(JsonNode.Parse("""{"data":{"attributes":{}}}""")));
         Assert.Null(Parse.ConfigDocument(JsonNode.Parse("""{"data":{"attributes":{"content":"x"}}}"""))!.AutoSource);
+    }
+
+    [Fact]
+    public void Cache_and_queues_are_read_only_when_forge_reports_both()
+    {
+        var both = Parse.ConfigDocument(JsonNode.Parse("""{"data":{"attributes":{"content":"A=1","cache":true,"queues":false}}}"""))!;
+        Assert.Equal(new EnvSaveOptions(true, false), both.EnvOptions);
+
+        Assert.Null(Parse.ConfigDocument(JsonNode.Parse("""{"data":{"attributes":{"content":"A=1"}}}"""))!.EnvOptions);
+        Assert.Null(Parse.ConfigDocument(JsonNode.Parse("""{"data":{"attributes":{"content":"A=1","cache":true}}}"""))!.EnvOptions);
+        Assert.Null(Parse.ConfigDocument(JsonNode.Parse("""{"data":{"attributes":{"content":"A=1","cache":"yes","queues":true}}}"""))!.EnvOptions);
     }
 }
 
@@ -291,6 +338,29 @@ public class ConfigServiceTests : IDisposable
             : Doc("server {}\n");
         var result = await NewService().SaveConfigAsync("acme", Site, ConfigFile.Nginx, new("server {}\n"), "server {\n");
         Assert.Equal("The config is invalid.", result.Message);
+    }
+
+    [Fact]
+    public async Task The_environment_save_carries_the_chosen_cache_and_queues()
+    {
+        _client.Route = (method, _) => method == "PUT" ? new ForgeEnvelope { Ok = true, Status = 200 } : Doc("A=1\n");
+        await NewService().SaveConfigAsync("acme", Site, ConfigFile.Environment, new("A=1\n"), "A=2\n", new EnvSaveOptions(true, false));
+        Assert.Equal("""{"environment":"A=2\n","cache":true,"queues":false}""", _client.Calls[1].Body);
+    }
+
+    [Fact]
+    public void Remembering_env_options_saves_the_setup_without_a_refresh()
+    {
+        var service = NewService();
+        service.RememberEnvOptions(Site.Key, new EnvSaveOptions(true, false));
+
+        Assert.Equal(new EnvSaveOptions(true, false), service.Setup.Settings.EnvOptionsFor(Site.Key));
+        Assert.Equal(new EnvSaveOptions(true, false), _store.Load().Settings.EnvOptionsFor(Site.Key));
+        Assert.Equal("work", _store.Load().AccountForOrg("acme"));
+        Assert.Empty(_client.Calls);
+
+        service.RememberEnvOptions(Site.Key, EnvSaveOptions.Default);
+        Assert.Empty(_store.Load().Settings.EnvSaveOverrides);
     }
 
     [Fact]

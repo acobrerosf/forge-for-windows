@@ -13,51 +13,65 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="TitleText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <ToggleButton Grid.Column="1" x:Name="RevealButton" Click="RevealButton_Click" Visibility="Collapsed"
-                          ToolTipService.ToolTip="Show the values (they are hidden while reading)" AutomationProperties.Name="Reveal values">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE7B3;" />
-                    <TextBlock Text="Reveal" />
-                </StackPanel>
-            </ToggleButton>
-            <ToggleButton Grid.Column="2" x:Name="WrapButton" Click="WrapButton_Click" ToolTipService.ToolTip="Wrap long lines"
-                          AutomationProperties.Name="Wrap lines">
-                <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE751;" />
-            </ToggleButton>
-            <Button Grid.Column="3" x:Name="ReloadButton" Click="ReloadButton_Click" ToolTipService.ToolTip="Read it from Forge again (F5)"
-                    AutomationProperties.Name="Reload">
-                <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE72C;" />
-            </Button>
-            <Button Grid.Column="4" x:Name="CopyButton" Click="CopyButton_Click" ToolTipService.ToolTip="Copy the whole file, as Forge holds it"
-                    AutomationProperties.Name="Copy">
-                <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE8C8;" />
-            </Button>
-            <Button Grid.Column="5" x:Name="EditButton" Click="EditButton_Click" MinWidth="88"
-                    ToolTipService.ToolTip="Edit this file. Nothing is sent until you save and confirm." AutomationProperties.Name="Edit">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE70F;" />
-                    <TextBlock Text="Edit" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="6" x:Name="DiscardButton" Click="DiscardButton_Click" Visibility="Collapsed" MinWidth="88"
-                    ToolTipService.ToolTip="Drop your edit (Esc)" AutomationProperties.Name="Discard" Content="Discard" />
-            <Button Grid.Column="7" x:Name="SaveButton" Click="SaveButton_Click" Visibility="Collapsed" MinWidth="88"
-                    Style="{StaticResource AccentButtonStyle}"
-                    ToolTipService.ToolTip="Shows what changes and asks first (Ctrl+S)" AutomationProperties.Name="Save" Content="Save…" />
-        </Grid>
+        <!-- The options sit with the toolbar, not in a row of their own: a collapsed row would still take the
+             grid's spacing, so the gap above the content would grow whenever they are hidden. -->
+        <StackPanel>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TitleText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleButton Grid.Column="1" x:Name="RevealButton" Click="RevealButton_Click" Visibility="Collapsed"
+                              ToolTipService.ToolTip="Show the values (they are hidden while reading)" AutomationProperties.Name="Reveal values">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE7B3;" />
+                        <TextBlock Text="Reveal" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton Grid.Column="2" x:Name="WrapButton" Click="WrapButton_Click" ToolTipService.ToolTip="Wrap long lines"
+                              AutomationProperties.Name="Wrap lines">
+                    <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE751;" />
+                </ToggleButton>
+                <Button Grid.Column="3" x:Name="ReloadButton" Click="ReloadButton_Click" ToolTipService.ToolTip="Read it from Forge again (F5)"
+                        AutomationProperties.Name="Reload">
+                    <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE72C;" />
+                </Button>
+                <Button Grid.Column="4" x:Name="CopyButton" Click="CopyButton_Click" ToolTipService.ToolTip="Copy the whole file, as Forge holds it"
+                        AutomationProperties.Name="Copy">
+                    <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE8C8;" />
+                </Button>
+                <Button Grid.Column="5" x:Name="EditButton" Click="EditButton_Click" MinWidth="88"
+                        ToolTipService.ToolTip="Edit this file. Nothing is sent until you save and confirm." AutomationProperties.Name="Edit">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="{StaticResource IconFont}" FontSize="14" Glyph="&#xE70F;" />
+                        <TextBlock Text="Edit" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="6" x:Name="DiscardButton" Click="DiscardButton_Click" Visibility="Collapsed" MinWidth="88"
+                        ToolTipService.ToolTip="Drop your edit (Esc)" AutomationProperties.Name="Discard" Content="Discard" />
+                <Button Grid.Column="7" x:Name="SaveButton" Click="SaveButton_Click" Visibility="Collapsed" MinWidth="88"
+                        Style="{StaticResource AccentButtonStyle}"
+                        ToolTipService.ToolTip="Shows what changes and asks first (Ctrl+S)" AutomationProperties.Name="Save" Content="Save…" />
+            </Grid>
+
+            <!-- The environment page's Cache and Queues: Forge turns them off on a save that leaves them out. -->
+            <StackPanel x:Name="EnvOptionsPanel" Orientation="Horizontal" Spacing="24" Margin="0,8,0,0" Visibility="Collapsed">
+                <CheckBox x:Name="CacheBox" Content="Cache config after saving" MinWidth="0"
+                          ToolTipService.ToolTip="Forge runs php artisan config:cache after the file is saved"
+                          AutomationProperties.Name="Cache config after saving" />
+                <CheckBox x:Name="QueuesBox" Content="Restart queues after saving" MinWidth="0"
+                          ToolTipService.ToolTip="Forge restarts the site's queue workers and Horizon after the file is saved"
+                          AutomationProperties.Name="Restart queues after saving" />
+            </StackPanel>
+        </StackPanel>
 
         <TextBlock Grid.Row="1" x:Name="HeaderText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

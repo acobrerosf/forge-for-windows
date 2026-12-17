@@ -732,9 +732,22 @@ public sealed partial class ForgeWindow : Window
         SiteConfig.Editor.ShowLoading(file);
         var result = await _service.ConfigFileAsync(org, site, file);
         if (gen != _loadGen || _closed) return;
-        if (result.Ok) SiteConfig.Editor.Show(file, result.Value!);
+        if (result.Ok)
+        {
+            SiteConfig.Editor.Show(file, result.Value!);
+            SiteConfig.Editor.SetEnvOptions(EnvOptionsFor(site, file, result.Value!));
+        }
         else SiteConfig.Editor.ShowError(file, result.Error ?? "Could not read the " + ConfigFiles.Lower(file));
     }
+
+    /// <summary>
+    /// The environment save's Cache and Queues to start from: what Forge reports, if it does; else
+    /// what was last chosen for the site; else both on. Null for a site that has neither, or another file.
+    /// </summary>
+    private EnvSaveOptions? EnvOptionsFor(Site site, ConfigFile file, ConfigDocument doc) =>
+        file == ConfigFile.Environment && site.SupportsEnvHooks
+            ? doc.EnvOptions ?? _service.Setup.Settings.EnvOptionsFor(site.Key)
+            : null;
 
     /// <summary>
     /// Shows what the edit changes and asks; then the service checks the file is still what was
@@ -747,6 +760,7 @@ public sealed partial class ForgeWindow : Window
         var org = _org;
         var key = site.Key;
         var edited = editor.EditedText;
+        var envOptions = editor.EnvOptions;
         if (edited == baseline.Content) { Flash("Nothing changed"); return; }
 
         var what = ConfigFiles.Lower(file);
@@ -755,7 +769,9 @@ public sealed partial class ForgeWindow : Window
             + (file switch
             {
                 ConfigFile.Nginx => "\n\nA broken nginx config can stop the site (and others on the server) from responding. Check it before you save.",
-                ConfigFile.Environment => "\n\nUnchanged values are hidden below. The app may need a deploy or a queue restart to pick up the change.",
+                ConfigFile.Environment => "\n\nUnchanged values are hidden below. " + (envOptions is { } options
+                    ? options.AfterSave()
+                    : "The app may need a deploy or a restart of its workers to pick up the change."),
                 _ => "\n\nIt runs on the next deploy.",
             });
         if (!await WriteConfirm.AskAsync(Root.XamlRoot, Root.ActualTheme, $"Save the {what}?", body, "Save",
@@ -765,7 +781,7 @@ public sealed partial class ForgeWindow : Window
             return;
         }
         if (_closed || _org != org || _siteKey != key || editor.File != file || editor.Document != baseline
-            || !editor.IsEditing || editor.EditedText != edited
+            || !editor.IsEditing || editor.EditedText != edited || editor.EnvOptions != envOptions
             || _service.Snapshot.Org(org)?.SiteByKey(key) is not { } latest)
         {
             Flash("That changed while you were deciding. Nothing was sent.", bad: true);
@@ -777,7 +793,8 @@ public sealed partial class ForgeWindow : Window
         RenderPage();
         try
         {
-            var outcome = await _service.SaveConfigAsync(org, latest, file, baseline, edited);
+            var outcome = await _service.SaveConfigAsync(org, latest, file, baseline, edited, envOptions);
+            if (outcome.Ok && envOptions is { } chosen) RememberEnvOptions(key, chosen);
             if (_closed) return;
             Flash(outcome.Message, !outcome.Ok);
             var stillOpen = _org == org && _siteKey == key && editor.File == file;
@@ -799,6 +816,13 @@ public sealed partial class ForgeWindow : Window
             editor.Busy = false;
             if (!_closed) RenderPage();
         }
+    }
+
+    /// <summary>The next environment save of the site starts from what this one sent. Not remembering it costs only that.</summary>
+    private void RememberEnvOptions(string siteKey, EnvSaveOptions options)
+    {
+        try { _service.RememberEnvOptions(siteKey, options); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>The logs this server can have, from what it already reports: only the opened log costs a request.</summary>

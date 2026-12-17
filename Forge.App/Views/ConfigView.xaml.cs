@@ -23,6 +23,7 @@ public sealed partial class ConfigView : UserControl
     private bool _busy;
     private string _header = "";
     private bool _headerBad;
+    private bool _envOptionsShown;
 
     public ConfigView()
     {
@@ -58,6 +59,23 @@ public sealed partial class ConfigView : UserControl
     }
 
     private bool IsEnvironment => _file == ConfigFile.Environment;
+
+    /// <summary>
+    /// The environment save's Cache and Queues as ticked, or null when the site has none (only Laravel
+    /// and Statamic sites do) or another file is open. What a save sends.
+    /// </summary>
+    public EnvSaveOptions? EnvOptions => _envOptionsShown && IsEnvironment
+        ? new EnvSaveOptions(CacheBox.IsChecked == true, QueuesBox.IsChecked == true)
+        : null;
+
+    /// <summary>Sets the two boxes the environment file shows while editing; null hides them (a site that has neither).</summary>
+    public void SetEnvOptions(EnvSaveOptions? options)
+    {
+        _envOptionsShown = options is not null;
+        CacheBox.IsChecked = options?.Cache ?? false;
+        QueuesBox.IsChecked = options?.Queues ?? false;
+        Render();
+    }
 
     public void ShowLoading(ConfigFile file)
     {
@@ -114,7 +132,7 @@ public sealed partial class ConfigView : UserControl
         RevealButton.IsChecked = false;
         LoadingRing.IsActive = false;
         SetHeader("");
-        Render();
+        SetEnvOptions(null);
     }
 
     public void BeginEdit()
@@ -168,6 +186,8 @@ public sealed partial class ConfigView : UserControl
         SaveButton.IsEnabled = _editing && !_busy && IsDirty;
         DiscardButton.IsEnabled = _editing && !_busy;
         Editor.IsReadOnly = _busy;
+        EnvOptionsPanel.Visibility = _editing && IsEnvironment && _envOptionsShown ? Visibility.Visible : Visibility.Collapsed;
+        CacheBox.IsEnabled = QueuesBox.IsEnabled = !_busy;
 
         Editor.Visibility = _editing ? Visibility.Visible : Visibility.Collapsed;
         Scroll.Visibility = _editing ? Visibility.Collapsed : Visibility.Visible;

@@ -29,7 +29,10 @@ A tray app for watching and managing Laravel Forge servers on Windows. It's a po
   (someone saved it on the website, say), nothing is overwritten. After a save the tab shows what Forge
   now holds. The environment file's values are masked until you press **Reveal**, there's no "save to
   Downloads" for any of the three, and copying the environment file keeps it out of clipboard history.
-  Line endings stay as Forge sent them.
+  Line endings stay as Forge sent them. For a Laravel or Statamic site, editing the environment file shows
+  Forge's two after-save options, **Cache config** (`php artisan config:cache`) and **Restart queues** (workers
+  and Horizon). Both start on, every save sends them (a save without them turns them off on the website), and
+  the app remembers your choice for each site.
 - **Deploy** (a site's tab in the window): turn quick deploy (push to deploy) on or off; copy or regenerate
   the deploy hook URL; add, copy and delete deployment webhooks (the URLs Forge calls after a deploy); and
   show, copy, create or delete the site's deploy key. The hook URL is a secret, since anyone holding it can

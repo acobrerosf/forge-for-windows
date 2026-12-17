@@ -3,8 +3,31 @@ namespace Forge.Core.Model;
 /// <summary>The three files a site's Config tab reads and edits.</summary>
 public enum ConfigFile { Environment, DeployScript, Nginx }
 
-/// <summary>One file as Forge holds it. <see cref="AutoSource"/> is the deploy script's flag, when Forge reports one.</summary>
-public sealed record ConfigDocument(string Content, bool? AutoSource = null);
+/// <summary>
+/// One file as Forge holds it. <see cref="AutoSource"/> is the deploy script's flag, and
+/// <see cref="EnvOptions"/> the environment file's Cache and Queues, when Forge reports them.
+/// </summary>
+public sealed record ConfigDocument(string Content, bool? AutoSource = null, EnvSaveOptions? EnvOptions = null);
+
+/// <summary>
+/// The environment page's two toggles, which Forge applies after an environment save: <see cref="Cache"/>
+/// runs <c>php artisan config:cache</c>, <see cref="Queues"/> restarts the queue workers and Horizon.
+/// A save that leaves them out turns both off on the website, so every save of a Laravel or
+/// Statamic site's environment file sends them. Both start on.
+/// </summary>
+public sealed record EnvSaveOptions(bool Cache = true, bool Queues = true)
+{
+    public static EnvSaveOptions Default { get; } = new();
+
+    /// <summary>What happens after the save, for the confirm text.</summary>
+    public string AfterSave() => (Cache, Queues) switch
+    {
+        (true, true) => "After saving, Forge will cache the config and restart queues.",
+        (true, false) => "After saving, Forge will cache the config but won't restart queues, so running workers keep the old values.",
+        (false, true) => "After saving, Forge will restart queues but won't cache the config.",
+        _ => "After saving, Forge won't cache the config or restart queues, so running workers keep the old values.",
+    };
+}
 
 /// <summary>
 /// Everything that differs between the three files, in one table: the label,

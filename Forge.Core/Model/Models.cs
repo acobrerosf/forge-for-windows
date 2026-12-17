@@ -56,6 +56,12 @@ public sealed record Site
     /// <summary>A display string, e.g. <c>PHP 8.4</c> — not the server's enum word.</summary>
     public string PhpVersion { get; init; } = "";
     public string AppType { get; init; } = "";
+    /// <summary>
+    /// Forge offers Cache (<c>config:cache</c>) and Queues (restart workers) after an environment save
+    /// only for Laravel and Statamic sites; any other site's save sends neither.
+    /// </summary>
+    public bool SupportsEnvHooks =>
+        AppType.Equals("laravel", StringComparison.OrdinalIgnoreCase) || AppType.Equals("statamic", StringComparison.OrdinalIgnoreCase);
     public bool Isolated { get; init; }
     public bool ZeroDowntime { get; init; }
     public bool UsesEnvoyer { get; init; }

@@ -26,10 +26,11 @@ public sealed partial class ForgeService
     /// Saves <paramref name="edited"/> over a file that was <paramref name="baseline"/> when it was
     /// opened. It reads the file again first and refuses when it changed meanwhile (someone saved it
     /// on the website, say), then reads it once more so the caller shows what Forge now holds.
-    /// Three requests, all of them asked for by a press.
+    /// Three requests, all of them asked for by a press. <paramref name="envOptions"/> are the environment
+    /// file's Cache and Queues, sent with its save; null sends neither (a site that has no such options).
     /// </summary>
     public async Task<ConfigSaveResult> SaveConfigAsync(string slug, Site site, ConfigFile file, ConfigDocument baseline, string edited,
-        CancellationToken ct = default)
+        EnvSaveOptions? envOptions = null, CancellationToken ct = default)
     {
         if (edited == baseline.Content) return new(false, false, "Nothing changed", baseline);
 
@@ -39,7 +40,7 @@ public sealed partial class ForgeService
         if (check.Value!.Content != baseline.Content)
             return new(false, true, $"The {ConfigFiles.Lower(file)} changed in Forge since you opened it. Nothing was saved.", check.Value);
 
-        var spec = Actions.SaveConfig(slug, site, file, edited, check.Value.AutoSource ?? baseline.AutoSource);
+        var spec = Actions.SaveConfig(slug, site, file, edited, check.Value.AutoSource ?? baseline.AutoSource, envOptions);
         var outcome = await SendActionAsync(slug, site.ServerId, spec, ct).ConfigureAwait(false);
         if (!outcome.Ok) return new(false, false, outcome.Message, null);
 

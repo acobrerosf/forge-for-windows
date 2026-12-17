@@ -357,6 +357,39 @@ public class SetupTests
     }
 
     [Fact]
+    public void Env_save_overrides_survive_a_save_and_reload()
+    {
+        var settings = new AppSettings()
+            .WithEnvOptions("101:7", new EnvSaveOptions(true, false))
+            .WithEnvOptions("101:8", new EnvSaveOptions(false, false))
+            .WithEnvOptions("101:9", EnvSaveOptions.Default);
+        var back = SetupState.FromJson((SetupState.Empty with { Settings = settings }).ToJson()).Settings;
+
+        Assert.Equal(new EnvSaveOptions(true, false), back.EnvOptionsFor("101:7"));
+        Assert.Equal(new EnvSaveOptions(false, false), back.EnvOptionsFor("101:8"));
+        Assert.Equal(EnvSaveOptions.Default, back.EnvOptionsFor("101:9"));
+        Assert.Equal(EnvSaveOptions.Default, back.EnvOptionsFor("999:1"));
+        Assert.Equal(["101:7", "101:8"], back.EnvSaveOverrides.Keys.Order());
+    }
+
+    [Fact]
+    public void Malformed_env_save_overrides_are_skipped()
+    {
+        var back = SetupState.FromJson("""
+            {"settings":{"envSaveOverrides":{
+              "1:1":{"cache":true,"queues":false},
+              "1:2":{"cache":"no","queues":false},
+              "1:3":{"cache":false},
+              "1:4":true,
+              "1:5":null,
+              "1:6":{"cache":true,"queues":true}
+            }}}
+            """).Settings;
+        Assert.Equal(["1:1"], back.EnvSaveOverrides.Keys);
+        Assert.Empty(SetupState.FromJson("""{"settings":{"envSaveOverrides":[1,2]}}""").Settings.EnvSaveOverrides);
+    }
+
+    [Fact]
     public void A_second_token_for_the_same_user_updates_that_account()
     {
         var user = new ForgeUser("me@example.com", "Me");

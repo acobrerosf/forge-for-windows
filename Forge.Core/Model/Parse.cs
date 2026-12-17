@@ -392,16 +392,24 @@ public static partial class Parse
 
     /// <summary>
     /// A config file exactly as Forge sent it: no trimming, no line-ending changes. Null
-    /// when the answer has no <c>content</c>. <c>auto_source</c> rides along when present.
+    /// when the answer has no <c>content</c>. <c>auto_source</c> rides along when present, and
+    /// <c>cache</c>/<c>queues</c> when both are.
     /// </summary>
     public static ConfigDocument? ConfigDocument(JsonNode? body)
     {
         // A null content is an empty file; a missing one is a malformed answer.
         if (Attributes(body) is not JsonObject attrs || !attrs.ContainsKey("content")) return null;
         var content = ResourceText(body, "content") ?? "";
-        var auto = Json.Get(Attributes(body), "auto_source") is JsonValue v && v.TryGetValue<bool>(out var b) ? b : (bool?)null;
-        return new ConfigDocument(content, auto);
+        // Forge's environment answer may carry the page's Cache and Queues.
+        return new ConfigDocument(content, Bool(attrs, "auto_source"), EnvOptions(attrs));
     }
+
+    /// <summary>An object's <c>cache</c> and <c>queues</c>, or null unless both are bools.</summary>
+    public static EnvSaveOptions? EnvOptions(JsonNode? node) =>
+        Bool(node, "cache") is { } cache && Bool(node, "queues") is { } queues ? new EnvSaveOptions(cache, queues) : null;
+
+    private static bool? Bool(JsonNode? node, string field) =>
+        Json.Get(node, field) is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
 
     /// <summary>A single resource's string field, or null when it is missing (a malformed answer, unlike an empty one).</summary>
     public static string? ResourceText(JsonNode? body, string field) =>

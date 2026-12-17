@@ -22,6 +22,24 @@ public sealed record AppSettings
     public bool StartWithWindows { get; init; }
     public string DashboardUrlTemplate { get; init; } = ForgeText.DefaultDashboardTemplate;
 
+    /// <summary>
+    /// The environment save's Cache and Queues for each site (by <see cref="Site.Key"/>) where one was
+    /// turned off. Only those are kept, so a site not listed has both on.
+    /// </summary>
+    public IReadOnlyDictionary<string, EnvSaveOptions> EnvSaveOverrides { get; init; } = new Dictionary<string, EnvSaveOptions>();
+
+    public EnvSaveOptions EnvOptionsFor(string siteKey) =>
+        EnvSaveOverrides.TryGetValue(siteKey, out var options) ? options : EnvSaveOptions.Default;
+
+    /// <summary>Remembers a site's choice; choosing both on forgets it, since that is the default.</summary>
+    public AppSettings WithEnvOptions(string siteKey, EnvSaveOptions options)
+    {
+        var overrides = new Dictionary<string, EnvSaveOptions>(EnvSaveOverrides);
+        if (options == EnvSaveOptions.Default) overrides.Remove(siteKey);
+        else overrides[siteKey] = options;
+        return this with { EnvSaveOverrides = overrides };
+    }
+
     public AppSettings Normalized() => this with
     {
         RefreshIntervalSec = Math.Clamp(RefreshIntervalSec, MinRefreshIntervalSec, 3600),
@@ -96,6 +114,7 @@ public sealed record SetupState
                 ? nb : defaults.NotifyDeployments,
             StartWithWindows = Json.IsTrue(Json.Get(s, "startWithWindows")),
             DashboardUrlTemplate = Json.Str(Json.Get(s, "dashboardUrlTemplate")),
+            EnvSaveOverrides = ReadEnvOverrides(Json.Get(s, "envSaveOverrides")),
         }.Normalized();
 
         var defaultOrg = Json.Str(obj["organization"]);
@@ -110,12 +129,28 @@ public sealed record SetupState
         };
     }
 
+    /// <summary>Hand-editable: an entry that isn't an object with two bools is skipped, and one with both on is the default anyway.</summary>
+    private static Dictionary<string, EnvSaveOptions> ReadEnvOverrides(JsonNode? node)
+    {
+        var overrides = new Dictionary<string, EnvSaveOptions>();
+        if (node is not JsonObject obj) return overrides;
+        foreach (var (siteKey, value) in obj)
+        {
+            if (siteKey != "" && Parse.EnvOptions(value) is { } options && options != EnvSaveOptions.Default)
+                overrides[siteKey] = options;
+        }
+        return overrides;
+    }
+
     public string ToJson()
     {
         var accounts = new JsonObject();
         foreach (var a in Accounts) accounts[a.Name] = new JsonObject { ["label"] = a.Label, ["user"] = a.User };
         var orgs = new JsonObject();
         foreach (var o in Organizations) orgs[o.Slug] = new JsonObject { ["account"] = o.Account, ["name"] = o.Name };
+        var envOverrides = new JsonObject();
+        foreach (var (siteKey, options) in Settings.EnvSaveOverrides.OrderBy(p => p.Key, StringComparer.Ordinal))
+            envOverrides[siteKey] = new JsonObject { ["cache"] = options.Cache, ["queues"] = options.Queues };
         var root = new JsonObject
         {
             ["organization"] = DefaultOrganization,
@@ -127,6 +162,7 @@ public sealed record SetupState
                 ["notifyDeployments"] = Settings.NotifyDeployments,
                 ["startWithWindows"] = Settings.StartWithWindows,
                 ["dashboardUrlTemplate"] = Settings.DashboardUrlTemplate,
+                ["envSaveOverrides"] = envOverrides,
             },
         };
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });

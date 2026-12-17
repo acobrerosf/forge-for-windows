@@ -510,12 +510,20 @@ public static partial class Actions
     /// <summary>
     /// Replaces one of the site's config files with <paramref name="content"/>, whole. The deploy
     /// script's <c>auto_source</c> is sent back only when Forge reported it, so a save never flips it.
+    /// The environment file's <c>cache</c> and <c>queues</c> go with it when <paramref name="envOptions"/>
+    /// is given: Forge stores a missing one as off, which turns the website's toggles off.
     /// </summary>
-    public static ActionSpec SaveConfig(string org, Site? site, ConfigFile file, string content, bool? autoSource = null)
+    public static ActionSpec SaveConfig(string org, Site? site, ConfigFile file, string content, bool? autoSource = null,
+        EnvSaveOptions? envOptions = null)
     {
         var info = ConfigFiles.Of(file);
         var body = Obj((info.BodyKey, content));
         if (file == ConfigFile.DeployScript && autoSource is { } auto) body["auto_source"] = auto;
+        if (file == ConfigFile.Environment && envOptions is { } env)
+        {
+            body["cache"] = env.Cache;
+            body["queues"] = env.Queues;
+        }
         return new ActionSpec
         {
             Id = "config-save", Label = "Save " + ConfigFiles.Lower(file), Armable = true, ArmIntent = info.Key,
