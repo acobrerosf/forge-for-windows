@@ -3,6 +3,7 @@ using Forge.Core.Model;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using Windows.UI.Core;
@@ -11,8 +12,9 @@ namespace Forge.App.Views;
 
 /// <summary>
 /// The one way a write asks before it is sent, in every window. Cancel has the
-/// focus, so Enter and Esc both drop it; the write goes only by its own button
-/// or a capital Y, the same deliberate press the keyboard flow has always needed.
+/// focus, and Enter and Esc both drop the write wherever the focus is; it goes
+/// only by its own button (a click, or Tab to it then Space) or a capital Y, the
+/// same deliberate press the keyboard flow has always needed.
 /// </summary>
 internal static class WriteConfirm
 {
@@ -44,9 +46,39 @@ internal static class WriteConfirm
             PrimaryButtonStyle = (Style)Application.Current.Resources["AccentButtonStyle"],
             RequestedTheme = theme,
         };
+        // With no default button, ContentDialog gives its first button (the write) the
+        // initial focus itself, and whether that runs before or after Opened depends on
+        // the opening transition (often skipped in Sandbox or over RDP). So that focus is
+        // redirected to Cancel as it happens, and Opened focuses Cancel too, now and again
+        // once ContentDialog's own work is done, so the focus ring shows on it.
+        Control? primary = null, cancel = null;
+        var settled = false;
+        bool FindButtons()
+        {
+            primary ??= FindDescendant(dialog, "PrimaryButton") as Control;
+            cancel ??= FindDescendant(dialog, "CloseButton") as Control;
+            return primary is not null && cancel is not null;
+        }
+        dialog.GettingFocus += (_, args) =>
+        {
+            if (!FindButtons() || !ReferenceEquals(args.NewFocusedElement, primary)) return;
+            // Only a Tab or a click onto the write button is the user's own, and only once
+            // Cancel has had the focus. The input device alone can't tell: WinUI reports the
+            // last one used even for focus set by code, and a write is nearly always armed by
+            // a key, so the dialog's own focus move arrives tagged as Keyboard.
+            var users = args.Direction is FocusNavigationDirection.Next or FocusNavigationDirection.Previous
+                || args.InputDevice is FocusInputDeviceKind.Mouse or FocusInputDeviceKind.Pen or FocusInputDeviceKind.Touch;
+            if (!settled || !users) args.TrySetNewFocusedElement(cancel);
+        };
         dialog.Opened += (_, _) =>
         {
-            if (FindDescendant(dialog, "CloseButton") is Control cancel) cancel.Focus(FocusState.Keyboard);
+            if (!FindButtons()) return;
+            if (!cancel!.Focus(FocusState.Keyboard)) Log.Write("Confirm dialog: Cancel did not take the focus on open");
+            dialog.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                cancel.Focus(FocusState.Keyboard);
+                settled = true;
+            });
         };
         var byKey = false;
         dialog.PreviewKeyDown += (_, e) =>
@@ -56,6 +88,13 @@ internal static class WriteConfirm
                 e.Handled = true;
                 byKey = true;
                 dialog.Hide();
+            }
+            else if (e.Key == VirtualKey.Enter)
+            {
+                // Enter cancels wherever the focus is, so it can never send the write. A held
+                // Enter (the one that armed a command, say) repeats: swallow it, don't close.
+                e.Handled = true;
+                if (!e.KeyStatus.WasKeyDown) dialog.Hide();
             }
         };
 

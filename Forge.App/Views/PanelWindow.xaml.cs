@@ -1097,9 +1097,9 @@ public sealed partial class PanelWindow : Window
     // ------------------------------------------------------------- actions
 
     /// <summary>
-    /// A write asks before it is sent. Cancel is the dialog's default, so Enter
-    /// and Esc both drop it; the write goes only by its own button or a capital Y,
-    /// the same deliberate press the keyboard flow has always needed.
+    /// A write asks before it is sent (see <see cref="WriteConfirm"/>). Cancel has the
+    /// focus, and Enter and Esc both drop the write; it goes only by its own button
+    /// or a capital Y, the same deliberate press the keyboard flow has always needed.
     /// </summary>
     private async void Arm(string key, string title, string body, string cta, Func<bool> valid, Func<Task> send)
     {
