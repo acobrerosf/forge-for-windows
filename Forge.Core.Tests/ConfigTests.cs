@@ -72,6 +72,16 @@ public class ConfigModelTests
     public void Only_laravel_and_statamic_sites_have_env_hooks(string appType, bool expected) =>
         Assert.Equal(expected, (Site with { AppType = appType }).SupportsEnvHooks);
 
+    [Theory]
+    [InlineData("laravel", "A=1\n", true)]
+    [InlineData("Custom", "APP_NAME=Events\nAPP_KEY=base64:abc\n", true)]
+    [InlineData("Custom", "APP_NAME=Events\r\n  APP_KEY=base64:abc\r\n", true)]
+    [InlineData("Custom", "APP_SECRET=abc\nAPP_ENV=prod\n", false)]
+    [InlineData("Custom", "# APP_KEY=base64:abc\nMY_APP_KEY=x\n", false)]
+    [InlineData("wordpress", "WP_ENV=production\n", false)]
+    public void A_custom_site_running_laravel_has_env_hooks(string appType, string environment, bool expected) =>
+        Assert.Equal(expected, ConfigFiles.OffersEnvHooks(Site with { AppType = appType }, environment));
+
     [Fact]
     public void The_confirm_sentence_names_what_forge_will_do()
     {

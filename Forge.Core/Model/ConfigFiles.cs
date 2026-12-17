@@ -12,8 +12,8 @@ public sealed record ConfigDocument(string Content, bool? AutoSource = null, Env
 /// <summary>
 /// The environment page's two toggles, which Forge applies after an environment save: <see cref="Cache"/>
 /// runs <c>php artisan config:cache</c>, <see cref="Queues"/> restarts the queue workers and Horizon.
-/// A save that leaves them out turns both off on the website, so every save of a Laravel or
-/// Statamic site's environment file sends them. Both start on.
+/// A save that leaves them out turns both off on the website, so every save of a site that has them
+/// (see <see cref="ConfigFiles.OffersEnvHooks"/>) sends them. Both start on.
 /// </summary>
 public sealed record EnvSaveOptions(bool Cache = true, bool Queues = true)
 {
@@ -48,6 +48,16 @@ public static class ConfigFiles
     public static Info Of(ConfigFile file) => All.First(i => i.File == file);
 
     public static ConfigFile? FromKey(string key) => All.FirstOrDefault(i => i.Key == key)?.File;
+
+    /// <summary>
+    /// Whether Forge offers Cache and Queues after saving this site's environment file: a site Forge
+    /// types as Laravel or Statamic, or one whose file is a Laravel app's (it sets <c>APP_KEY</c>). The
+    /// second is for a site created as Custom: Forge's site page shows it as Framework Laravel and
+    /// offers both toggles, but the API reports only <c>app_type</c> "Custom" and no framework.
+    /// </summary>
+    public static bool OffersEnvHooks(Site site, string environment) =>
+        site.SupportsEnvHooks
+        || environment.Split('\n').Any(line => line.TrimStart().StartsWith("APP_KEY=", StringComparison.Ordinal));
 
     /// <summary>"Environment file" mid-sentence: "the environment file".</summary>
     public static string Lower(ConfigFile file)

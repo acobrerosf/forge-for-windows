@@ -58,7 +58,8 @@ public sealed record Site
     public string AppType { get; init; } = "";
     /// <summary>
     /// Forge offers Cache (<c>config:cache</c>) and Queues (restart workers) after an environment save
-    /// only for Laravel and Statamic sites; any other site's save sends neither.
+    /// only for Laravel and Statamic sites; any other site's save sends neither. A Custom site running
+    /// Laravel has them too, which only its environment file shows: see <see cref="ConfigFiles.OffersEnvHooks"/>.
     /// </summary>
     public bool SupportsEnvHooks =>
         AppType.Equals("laravel", StringComparison.OrdinalIgnoreCase) || AppType.Equals("statamic", StringComparison.OrdinalIgnoreCase);

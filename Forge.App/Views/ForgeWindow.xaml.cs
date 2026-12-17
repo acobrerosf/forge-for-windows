@@ -745,9 +745,10 @@ public sealed partial class ForgeWindow : Window
     /// what was last chosen for the site; else both on. Null for a site that has neither, or another file.
     /// </summary>
     private EnvSaveOptions? EnvOptionsFor(Site site, ConfigFile file, ConfigDocument doc) =>
-        file == ConfigFile.Environment && site.SupportsEnvHooks
-            ? doc.EnvOptions ?? _service.Setup.Settings.EnvOptionsFor(site.Key)
-            : null;
+        file != ConfigFile.Environment ? null
+        : doc.EnvOptions is { } reported ? reported
+        : ConfigFiles.OffersEnvHooks(site, doc.Content) ? _service.Setup.Settings.EnvOptionsFor(site.Key)
+        : null;
 
     /// <summary>
     /// Shows what the edit changes and asks; then the service checks the file is still what was
