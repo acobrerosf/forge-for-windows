@@ -29,7 +29,8 @@ A tray app for watching and managing Laravel Forge servers on Windows. It's a po
   (someone saved it on the website, say), nothing is overwritten. After a save the tab shows what Forge
   now holds. The environment file's values are masked until you press **Reveal**, there's no "save to
   Downloads" for any of the three, and copying the environment file keeps it out of clipboard history.
-  Line endings stay as Forge sent them. For a Laravel or Statamic site, editing the environment file shows
+  Line endings stay as Forge sent them. For a Laravel or Statamic site (including one Forge lists as Custom
+  whose environment file sets `APP_KEY`), editing the environment file shows
   Forge's two after-save options, **Cache config** (`php artisan config:cache`) and **Restart queues** (workers
   and Horizon). Both start on, every save sends them (a save without them turns them off on the website), and
   the app remembers your choice for each site.
