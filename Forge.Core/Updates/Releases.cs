@@ -91,6 +91,21 @@ public static class Releases
         return order < 0 || order == 0 && now.Pre != "";
     }
 
+    /// <summary>
+    /// The order of two versions: negative when <paramref name="a"/> comes first, 0 when they are the same
+    /// release, positive when it comes later; null when either isn't a version. A pre-release comes before its release.
+    /// </summary>
+    public static int? CompareVersions(string? a, string? b)
+    {
+        if (ParseVersion(a) is not { } x || ParseVersion(b) is not { } y) return null;
+        var order = Compare(x.Parts, y.Parts);
+        if (order != 0) return order;
+        if (x.Pre == y.Pre) return 0;
+        if (x.Pre == "") return 1;
+        if (y.Pre == "") return -1;
+        return string.CompareOrdinal(x.Pre, y.Pre);
+    }
+
     private sealed record SemVer(int[] Parts, string Pre);
 
     /// <summary>"v1.2.3", "1.2", "1.2.3-dev.4+abc": up to four numeric parts, an optional pre-release, build metadata ignored.</summary>

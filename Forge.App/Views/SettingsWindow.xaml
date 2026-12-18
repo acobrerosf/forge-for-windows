@@ -212,6 +212,7 @@
                                     <TextBlock Text="Forge for Windows" />
                                     <TextBlock x:Name="VersionText" Style="{StaticResource CardCaption}" />
                                     <TextBlock x:Name="UpdateStatusText" Style="{StaticResource CardCaption}" />
+                                    <TextBlock x:Name="UpdateErrorText" Style="{StaticResource CardCaption}" Visibility="Collapsed" />
                                     <HyperlinkButton x:Name="WhatsNewLink" Content="What's new" Padding="0" Margin="0,2,0,0"
                                                      Visibility="Collapsed" Click="WhatsNewLink_Click" />
                                 </StackPanel>

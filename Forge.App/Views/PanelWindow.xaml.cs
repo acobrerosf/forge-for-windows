@@ -3,6 +3,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Forge.App.Services;
 using Forge.Core.Model;
 using Forge.Core.Service;
+using Forge.Core.Updates;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
@@ -39,6 +40,7 @@ public sealed partial class PanelWindow : Window
     /// <summary>The version whose banner was closed; it stays closed until a newer one is offered or the app restarts.</summary>
     private string _updateDismissed = "";
     private string _updateShown = "";
+    private string _updatePage = "";
     private readonly List<Nav> _nav = [new NavTree()];
     private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
     private readonly DispatcherQueueTimer _flashTimer;
@@ -2026,15 +2028,25 @@ public sealed partial class PanelWindow : Window
         }
         var ready = state.Stage == UpdateStage.Ready;
         _updateShown = state.Release.Version;
-        UpdateInfo.Title = ready ? $"Version {_updateShown} is ready" : $"Version {_updateShown} is available";
-        UpdateInfo.Message = ready ? "Restarting installs it; your accounts and settings are kept."
+        // The app was restarted for this update and it didn't happen (see Updater.ReadHandoff).
+        var unfinished = state.InstallFailed;
+        UpdateInfo.Severity = unfinished ? InfoBarSeverity.Warning : InfoBarSeverity.Informational;
+        UpdateInfo.Title = unfinished ? $"Version {_updateShown} wasn't installed"
+            : ready ? $"Version {_updateShown} is ready" : $"Version {_updateShown} is available";
+        UpdateInfo.Message = unfinished ? $"The last try to install {_updateShown} didn't finish. Try again, or download it from GitHub."
+            : ready ? "Restarting installs it; your accounts and settings are kept."
             : installed ? "This release has no setup the app can install on this PC, so download it from GitHub."
             : "This copy isn't installed, so download it from GitHub.";
         UpdateInfoButton.Content = ready ? "Restart and update" : "Download";
+        // "Download" already opens the page; "Restart and update" runs the setup that just failed, so link the page beside it.
+        _updatePage = state.ReleasePage;
+        UpdateInfoLink.Visibility = unfinished && ready ? Visibility.Visible : Visibility.Collapsed;
         UpdateInfo.IsOpen = true;
     }
 
     private void UpdateInfoButton_Click(object sender, RoutedEventArgs e) => _applyUpdate();
+
+    private void UpdateInfoLink_Click(object sender, RoutedEventArgs e) => Shell.OpenUrl(_updatePage);
 
     private void UpdateInfo_CloseButtonClick(InfoBar sender, object args) => _updateDismissed = _updateShown;
 

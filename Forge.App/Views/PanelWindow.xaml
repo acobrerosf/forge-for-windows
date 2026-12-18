@@ -284,6 +284,9 @@
                     <InfoBar.ActionButton>
                         <Button x:Name="UpdateInfoButton" Content="Restart and update" Click="UpdateInfoButton_Click" IsTabStop="False" />
                     </InfoBar.ActionButton>
+                    <!-- After an install that didn't finish, the release page, for those who'd rather not run the same setup again. -->
+                    <HyperlinkButton x:Name="UpdateInfoLink" Content="Download from GitHub" Visibility="Collapsed" Padding="0"
+                                     Margin="0,0,0,8" Click="UpdateInfoLink_Click" IsTabStop="False" />
                 </InfoBar>
                 <TextBlock x:Name="FlashText" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,8,2"
                            Style="{StaticResource BodyStrongTextBlockStyle}" />

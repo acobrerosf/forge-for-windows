@@ -92,8 +92,11 @@ internal static class Notifications
                 : "Download it from GitHub to update this copy.");
         if (ready)
         {
-            builder.AddButton(new AppNotificationButton("Restart and update").AddArgument("action", "update"));
-            builder.AddButton(new AppNotificationButton("What's new").AddArgument("action", "releasenotes"));
+            // The version goes along: clicked in a later run, the app installs only the version this toast offered.
+            builder.AddButton(new AppNotificationButton("Restart and update").AddArgument("action", "update").AddArgument("version", version));
+            // A typographic apostrophe: AppNotificationBuilder puts button labels in a single-quoted XML attribute
+            // without escaping them, so "What's new" made BuildNotification throw and the toast never showed.
+            builder.AddButton(new AppNotificationButton("What’s new").AddArgument("action", "releasenotes"));
         }
         else
         {

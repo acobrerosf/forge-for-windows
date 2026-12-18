@@ -24,6 +24,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <!-- Windows Sandbox only (tools\sandbox.ps1 -TestFeed): updates come from C:\ForgeFeed on a fast clock. Release builds never set it. -->
+  <PropertyGroup Condition="'$(UpdateTestFeed)' == 'true'">
+    <DefineConstants>$(DefineConstants);UPDATE_TEST_FEED</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />

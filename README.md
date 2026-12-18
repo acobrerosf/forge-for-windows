@@ -238,6 +238,22 @@ published release, exactly what a new user gets. `-Build -Version 0.5.0` builds 
 the in-app update end to end: it finds the latest release, downloads it and offers **Restart and update**. Windows 11 Pro and Enterprise include Sandbox but
 leave it off: turn it on in *Turn Windows features on or off* > *Windows Sandbox*.
 
+**Updates that were never published can be tried too.** `tools\update-feed.ps1` builds a local release
+feed: one test-feed build and setup per version, and a `latest.json` in GitHub's shape. A sandbox run
+with `-TestFeed` uses a build that reads it (mapped to `C:\ForgeFeed`) instead of GitHub, on a clock
+where an hour lasts ten seconds:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\update-feed.ps1 -Out D:\ForgeFeed -Versions 0.9.0,0.9.1,0.9.2 -Latest 0.9.1
+powershell -ExecutionPolicy Bypass -File tools\sandbox.ps1 -Build -Version 0.8.0 -TestFeed D:\ForgeFeed
+```
+
+The feed is live: run `update-feed.ps1 -Out D:\ForgeFeed -Latest 0.9.2` while the sandbox is open to
+publish the next release. `-BadDigest <version>` gives a setup a wrong checksum, `-FailSetup <version>`
+builds one that fails on purpose, and `-NoSetup` offers a release with nothing to install.
+`sandbox.ps1 -SlowDownload` makes each download take about 45 seconds. Release builds never contain
+the test feed.
+
 **Use a token without write scopes for testing**, in the dev profile and in Sandbox alike. Isolation
 keeps your machine clean, but it still talks to your real Forge account, so a read-only token is
 what makes a stray click unable to deploy or restart anything.
@@ -263,7 +279,8 @@ what makes a stray click unable to deploy or restart anything.
 - `Forge.App/` is the WinUI 3 shell: the tray icon (H.NotifyIcon), the flyout, the expanded window,
   settings, toasts and the updater (`Services/Updater.cs`).
 - `tools/install.ps1` and `uninstall.ps1` install from source; `installer.iss` is the Inno Setup installer
-  the release workflow builds; `sandbox.ps1` tries a build in Windows Sandbox; `make-icon.ps1`
+  the release workflow builds; `sandbox.ps1` tries a build in Windows Sandbox, and `update-feed.ps1`
+  makes a local release feed for it; `make-icon.ps1`
   regenerates `Forge.App/Assets/forge.ico`.
 
 ## License

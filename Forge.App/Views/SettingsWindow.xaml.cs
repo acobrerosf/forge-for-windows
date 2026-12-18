@@ -4,6 +4,7 @@ using Forge.Core.Model;
 using Forge.Core.Secrets;
 using Forge.Core.Service;
 using Forge.Core.Setup;
+using Forge.Core.Updates;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -63,7 +64,7 @@ public sealed partial class SettingsWindow : Window
         // Braces would be read as markup extensions in XAML.
         TemplateHelp.Text = "Used by Open in Forge. {org} is the organization slug, {server} the server's slug, "
                             + "{serverId} its id and {site} the site id. A server's link drops the {site} part.";
-        VersionText.Text = "Version " + AppVersion.Current;
+        VersionText.Text = "Version " + AppVersion.Current + (Updater.IsTestFeedBuild ? " · test feed build" : "");
         AutoUpdateHelp.Text = !Updater.Enabled
             ? $"Not available in the {AppProfile.Name} profile: a development build never updates."
             : _updater.IsInstalled
@@ -193,6 +194,8 @@ public sealed partial class SettingsWindow : Window
             DashboardUrlTemplate = TemplateBox.Text,
         }).Normalized();
         _service.UpdateSettings(settings);
+        // Before the first check the update line follows the automatic-checks switch; don't wait for the service to publish.
+        RenderUpdate();
         if (settings.StartWithWindows != current.StartWithWindows) StartupRegistration.Sync(settings.StartWithWindows);
         // Normalizing can change what was typed (an interval out of range, a blank template); show what was kept.
         LoadSettings();
@@ -221,22 +224,27 @@ public sealed partial class SettingsWindow : Window
     {
         var state = _updater.State;
         var version = state.Release?.Version ?? "";
-        var busy = state.Stage is UpdateStage.Checking or UpdateStage.Downloading;
         UpdateStatusText.Text = !Updater.Enabled ? $"Updates are off in the {AppProfile.Name} profile"
+            : state.Offer is { } offer ? OfferLine(state, offer)
             : state.Stage switch
             {
                 UpdateStage.Checking => "Checking for updates…",
-                UpdateStage.Downloading => state.Percent >= 0 ? $"Downloading {version}… {state.Percent}%" : $"Downloading {version}…",
-                UpdateStage.Ready => $"{version} is ready. Restart to install it.",
-                UpdateStage.Available => $"{version} is available on GitHub",
+                UpdateStage.Downloading => $"Downloading {version}…{Percent(state)}",
+                UpdateStage.Installing => $"Installing {version}…",
                 UpdateStage.Failed => state.Error,
                 _ when state.CheckedAt is { } at => $"Up to date (checked at {at:t})",
                 _ => _service.Setup.Settings.CheckForUpdates ? "Checks for updates shortly after the app starts" : "Not checked yet",
             };
         UpdateStatusText.Foreground = state.Stage == UpdateStage.Failed ? Palette.For(Tone.Bad)
+            : state.InstallFailed ? Palette.For(Tone.Warn)
             : state.Offers ? Palette.Accent : Palette.Secondary;
+        // With an offer, an error (a newer download that failed, a setup that wouldn't start) is a second line under it.
+        var error = Updater.Enabled && state.Offers ? state.Error : "";
+        UpdateErrorText.Text = error;
+        UpdateErrorText.Foreground = Palette.For(Tone.Bad);
+        UpdateErrorText.Visibility = error != "" ? Visibility.Visible : Visibility.Collapsed;
         WhatsNewLink.Visibility = state.Release is not null && state.Stage != UpdateStage.Failed ? Visibility.Visible : Visibility.Collapsed;
-        UpdateRing.IsActive = busy;
+        UpdateRing.IsActive = state.Busy;
         UpdateButton.Content = state.Stage switch
         {
             UpdateStage.Ready => "Restart and update",
@@ -244,8 +252,23 @@ public sealed partial class SettingsWindow : Window
             _ => "Check for updates",
         };
         UpdateButton.Style = (Style)Application.Current.Resources[state.Offers ? "AccentButtonStyle" : "DefaultButtonStyle"];
-        UpdateButton.IsEnabled = Updater.Enabled && !busy;
+        // An offer stays usable while a check or a newer download runs (installing cancels them); never twice, though.
+        UpdateButton.IsEnabled = Updater.Enabled && (state.Offers ? state.Activity != UpdateStage.Installing : !state.Busy);
     }
+
+    /// <summary>The offered update, and what the updater is doing beside it: "0.6.1 is ready · downloading 0.6.2… 40%".</summary>
+    private static string OfferLine(UpdateState state, UpdateOffer offer)
+    {
+        var version = offer.Release.Version;
+        if (state.Activity == UpdateStage.Installing) return $"Installing {version}…";
+        if (state.Activity == UpdateStage.Downloading && state.Working is { } next && next.Version != version)
+            return $"{version} is {(offer.Installable ? "ready" : "available")} · downloading {next.Version}…{Percent(state)}";
+        return state.InstallFailed ? $"The last try to install {version} didn't finish. Try again, or download it from GitHub."
+            : offer.Installable ? $"{version} is ready. Restart to install it."
+            : $"{version} is available on GitHub";
+    }
+
+    private static string Percent(UpdateState state) => state.Percent >= 0 ? $" {state.Percent}%" : "";
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)
     {

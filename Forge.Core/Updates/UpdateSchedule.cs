@@ -13,18 +13,23 @@ public static class UpdateSchedule
 
     /// <param name="lastFailed">Whether the last check (or download) failed.</param>
     /// <param name="downloadFailures">Downloads that failed in a row, without one that worked since.</param>
-    public static TimeSpan Wait(bool lastFailed, int downloadFailures)
+    /// <param name="unit">What an hour lasts (an hour unless given): a test build scales the whole schedule down with it.</param>
+    public static TimeSpan Wait(bool lastFailed, int downloadFailures, TimeSpan? unit = null)
     {
+        double hours;
         if (downloadFailures > 0)
         {
             // 1, 2, 4, 8, 16 hours, then a day.
-            var hours = RetryAfterFailure.TotalHours * Math.Pow(2, Math.Min(downloadFailures - 1, 10));
-            return TimeSpan.FromHours(Math.Min(hours, MaxDownloadBackoff.TotalHours));
+            hours = Math.Min(RetryAfterFailure.TotalHours * Math.Pow(2, Math.Min(downloadFailures - 1, 10)), MaxDownloadBackoff.TotalHours);
         }
-        return lastFailed ? RetryAfterFailure : Every;
+        else
+        {
+            hours = (lastFailed ? RetryAfterFailure : Every).TotalHours;
+        }
+        return hours * (unit ?? TimeSpan.FromHours(1));
     }
 
     /// <summary>Whether a timed check is due now: never checked yet, or <see cref="Wait"/> has passed since the last attempt.</summary>
-    public static bool IsDue(DateTimeOffset? lastAttempt, DateTimeOffset now, bool lastFailed, int downloadFailures) =>
-        lastAttempt is not { } last || now - last >= Wait(lastFailed, downloadFailures);
+    public static bool IsDue(DateTimeOffset? lastAttempt, DateTimeOffset now, bool lastFailed, int downloadFailures, TimeSpan? unit = null) =>
+        lastAttempt is not { } last || now - last >= Wait(lastFailed, downloadFailures, unit);
 }

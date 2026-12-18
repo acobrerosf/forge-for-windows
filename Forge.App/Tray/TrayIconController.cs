@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Forge.App.Services;
 using Forge.Core.Model;
 using Forge.Core.Service;
+using Forge.Core.Updates;
 using H.NotifyIcon;
 using H.NotifyIcon.Core;
 using Microsoft.UI.Dispatching;

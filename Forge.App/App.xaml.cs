@@ -6,6 +6,7 @@ using Forge.Core.Model;
 using Forge.Core.Secrets;
 using Forge.Core.Service;
 using Forge.Core.Setup;
+using Forge.Core.Updates;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -116,7 +117,7 @@ public partial class App : Application
     }
 #endif
 
-    /// <summary>The updater moved on: every place that offers the update follows, and a new version is toasted once.</summary>
+    /// <summary>The updater moved on: every place that offers the update follows, and a new version is toasted once (not one whose install failed).</summary>
     private void OnUpdateChanged()
     {
         if (_quitting) return;
@@ -127,7 +128,9 @@ public partial class App : Application
         if (state.Offers && state.Release!.Version != _toastedVersion)
         {
             _toastedVersion = state.Release.Version;
-            Notifications.ShowUpdate(state.Release.Version, state.Stage == UpdateStage.Ready);
+            // Not a version whose install just failed: the setup has said so, the panel and Settings say "wasn't
+            // installed", and a "ready" toast would announce it as new. A newer version is toasted as usual.
+            if (!state.InstallFailed) Notifications.ShowUpdate(state.Release.Version, state.Stage == UpdateStage.Ready);
         }
     }
 
@@ -151,9 +154,11 @@ public partial class App : Application
 
     /// <summary>
     /// The update toast's "Restart and update", which can be clicked from Action Center long after it was shown:
-    /// in a new run the updater hasn't checked yet, so check now and show Settings › About, where the update appears.
+    /// in a new run the updater hasn't checked yet, so show Settings › About (where the check and download show),
+    /// wait for the check, and install if it made <paramref name="version"/> ready, the version the toast offered.
+    /// Anything else (another version, a failure) only stays on screen in About.
     /// </summary>
-    private void ApplyUpdateFromToast()
+    private async void ApplyUpdateFromToast(string? version)
     {
         if (_updater.State.Offers)
         {
@@ -161,8 +166,11 @@ public partial class App : Application
             return;
         }
         OpenSettings(about: true);
-        // A check already under way is left to finish.
-        _ = _updater.CheckNowAsync();
+        // A check already under way is waited for rather than doubled.
+        await _updater.CheckNowAsync();
+        var state = _updater.State;
+        if (!_quitting && !string.IsNullOrEmpty(version) && state.Stage == UpdateStage.Ready && state.Release?.Version == version)
+            ApplyUpdate();
     }
 
     /// <summary>A click on a deployment toast (the body opens the site) or on one of its buttons.</summary>
@@ -176,9 +184,9 @@ public partial class App : Application
 #endif
         switch (args.TryGetValue("action", out var action) ? action : "open")
         {
-            // The update toast's buttons carry no address: they act on what the updater has checked.
+            // The update toast's buttons carry no address (only the version offered): they act on what the updater has checked.
             case "update":
-                ApplyUpdateFromToast();
+                ApplyUpdateFromToast(args.TryGetValue("version", out var version) ? version : null);
                 break;
             case "releasenotes":
                 Shell.OpenUrl(_updater.State.ReleasePage);

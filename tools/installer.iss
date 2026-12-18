@@ -12,7 +12,11 @@
 ; The app updates itself by downloading a newer release's setup and running it with
 ;   /SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /RELAUNCH=1
 ; RELAUNCH starts the app again when the install is done (see [Run] and Relaunch below), and
-; also when it failed, after saying so (see DeinitializeSetup below).
+; also when it failed, after saying so (see DeinitializeSetup below). It is always the NEW release's
+; setup that runs, started by the old release's app, so what is here applies from the first update on.
+;
+; Test only: /DFailForTest builds a setup whose PrepareToInstall fails (tools\update-feed.ps1 -FailSetup).
+; Release builds never define it.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -106,18 +110,29 @@ begin
 end;
 
 // An update started by the app that failed (a full disk, a locked file): the app has quit for it and
-// /SUPPRESSMSGBOXES hid the error, so say so (MsgBox isn't suppressed) and start the app again if it is still there.
+// /SUPPRESSMSGBOXES hid the error, so say so (MsgBox isn't suppressed).
+// - Before [InstallDelete] (in PrepareToInstall, say) the old version is still there: start it again.
+// - After it, the app's folder was emptied and the copy failed, so there is no app left to start:
+//   offer to run this same setup again, interactively, so the user sees what goes wrong. It is still
+//   in the app's updates folder, already checked against its checksum.
+// A setup that dies before any of this runs can't say anything; the app notices at its next start
+// (Updater.ReadHandoff) and says the update didn't finish.
 procedure DeinitializeSetup;
 var
   App: String;
   Code: Integer;
 begin
   if not Relaunch or Installed then Exit;
-  MsgBox('{#AppName} could not be updated to {#AppVersion}.' + #13#10#13#10 +
-    'Try Restart and update again later, or download the setup from {#ReleasesUrl}', mbError, MB_OK);
   App := ExpandConstant('{#AppDir}\{#AppExe}');
   if FileExists(App) then
+  begin
+    MsgBox('{#AppName} could not be updated to {#AppVersion}.' + #13#10#13#10 +
+      'Try Restart and update again later, or download the setup from {#ReleasesUrl}', mbError, MB_OK);
     Exec(App, '--background', ExtractFileDir(App), SW_SHOWNORMAL, ewNoWait, Code);
+  end
+  else if MsgBox('{#AppName} could not be updated to {#AppVersion} and needs to be installed again. Run the setup now?' + #13#10#13#10 +
+    'You can also download it from {#ReleasesUrl}', mbError, MB_YESNO) = IDYES then
+    Exec(ExpandConstant('{srcexe}'), '', ExtractFileDir(ExpandConstant('{srcexe}')), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 // A running copy (the one tools\install.ps1 started, say) is stopped before files are replaced.
@@ -127,5 +142,9 @@ var
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#AppExe} /F', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(800);
+#ifdef FailForTest
+  Result := 'Test failure';
+#else
   Result := '';
+#endif
 end;
